@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { Shell, type ShellState } from "../bindings/github.com/iammarco11/Wormhole";
+import { HostControls } from "./HostControls";
 import { ProfileForm } from "./ProfileForm";
 import "./style.css";
 
@@ -44,19 +45,28 @@ function App() {
 
       {state && (
         <>
-          <dl className="flex gap-8 pb-4 text-xs">
-            <div>
-              <dt className="text-muted">{state.info.role === "Host" ? "Hosting" : "Connection"}</dt>
-              <dd className="mt-1 capitalize">
-                {state.info.role === "Host" ? state.workflow.hosting : state.workflow.connection}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-muted">Peer</dt>
-              <dd className="mt-1 capitalize">{state.workflow.peerApproval}</dd>
-            </div>
-          </dl>
-          <ProfileForm initialProfile={state.profile} />
+          {state.info.role === "Host" ? (
+            <HostControls
+              workflow={state.workflow}
+              endpoint={state.profile.endpoint}
+              onChange={(workflow) => setState((current) => current && { ...current, workflow })}
+            />
+          ) : (
+            <dl className="flex gap-8 pb-4 text-xs">
+              <div>
+                <dt className="text-muted">Connection</dt>
+                <dd className="mt-1 capitalize">{state.workflow.connection}</dd>
+              </div>
+              <div>
+                <dt className="text-muted">Peer</dt>
+                <dd className="mt-1 capitalize">{state.workflow.peerApproval}</dd>
+              </div>
+            </dl>
+          )}
+          <ProfileForm
+            initialProfile={state.profile}
+            onSaved={(profile) => setState((current) => current && { ...current, profile })}
+          />
         </>
       )}
 

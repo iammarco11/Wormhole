@@ -6,6 +6,11 @@ export interface DeviceProfile {
     "endpoint": string;
 }
 
+export interface HostSession {
+    "invitation": string;
+    "peerName": string;
+}
+
 export interface ShellInfo {
     "role": string;
     "platform": string;
@@ -21,4 +26,5 @@ export interface WorkflowState {
     "hosting": string;
     "peerApproval": string;
     "connection": string;
+    "host": HostSession;
 }

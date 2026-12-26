@@ -4,7 +4,12 @@ import { Shell, type DeviceProfile } from "../bindings/github.com/iammarco11/Wor
 const inputClass =
   "w-full rounded-sm border border-white/25 bg-black px-3 py-2 text-sm placeholder:text-muted focus-visible:outline-2 focus-visible:outline-warning disabled:opacity-60";
 
-export function ProfileForm({ initialProfile }: { initialProfile: DeviceProfile }) {
+type ProfileFormProps = {
+  initialProfile: DeviceProfile;
+  onSaved: (profile: DeviceProfile) => void;
+};
+
+export function ProfileForm({ initialProfile, onSaved }: ProfileFormProps) {
   const [profile, setProfile] = useState(initialProfile);
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState<{ text: string; error: boolean }>();
@@ -17,6 +22,7 @@ export function ProfileForm({ initialProfile }: { initialProfile: DeviceProfile 
     try {
       const saved = await Shell.SaveProfile(profile);
       setProfile(saved);
+      onSaved(saved);
       setFeedback({ text: "Profile saved", error: false });
     } catch (error) {
       setFeedback({
