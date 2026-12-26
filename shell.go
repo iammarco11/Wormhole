@@ -12,10 +12,11 @@ type ShellInfo struct {
 }
 
 type WorkflowState struct {
-	Hosting      string      `json:"hosting"`
-	PeerApproval string      `json:"peerApproval"`
-	Connection   string      `json:"connection"`
-	Host         HostSession `json:"host"`
+	Hosting      string        `json:"hosting"`
+	PeerApproval string        `json:"peerApproval"`
+	Connection   string        `json:"connection"`
+	Host         HostSession   `json:"host"`
+	Client       ClientPairing `json:"client"`
 }
 
 type ShellState struct {

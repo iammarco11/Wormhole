@@ -1,5 +1,5 @@
 import { Clipboard } from "@wailsio/runtime";
-import { useState } from "react";
+import { useState, type FormEvent } from "react";
 import { Shell, type WorkflowState } from "../bindings/github.com/iammarco11/Wormhole";
 
 const buttonClass =
@@ -14,10 +14,11 @@ type HostControlsProps = {
 export function HostControls({ workflow, endpoint, onChange }: HostControlsProps) {
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState<{ text: string; error: boolean }>();
+  const [response, setResponse] = useState("");
   const running = workflow.hosting === "hosting";
   const pending = workflow.peerApproval === "pending";
   const approved = workflow.peerApproval === "approved";
-  const { invitation, peerName } = workflow.host;
+  const { peerName } = workflow.host;
 
   async function run(action: () => Promise<WorkflowState | void>, success?: string) {
     setBusy(true);
@@ -37,6 +38,15 @@ export function HostControls({ workflow, endpoint, onChange }: HostControlsProps
     }
   }
 
+  function importResponse(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    void run(async () => {
+      const next = await Shell.ImportDemoResponse(response);
+      setResponse("");
+      return next;
+    });
+  }
+
   return (
     <section className="mb-4 space-y-3 border-t border-white/25 pt-3" aria-labelledby="host-heading">
       <div className="flex flex-wrap items-start justify-between gap-2">
@@ -48,7 +58,11 @@ export function HostControls({ workflow, endpoint, onChange }: HostControlsProps
           type="button"
           className={buttonClass}
           disabled={busy}
-          onClick={() => void run(() => Shell.SetDemoHosting(!running))}
+          onClick={() => void run(async () => {
+            const next = await Shell.SetDemoHosting(!running);
+            setResponse("");
+            return next;
+          })}
         >
           {running ? "Stop demo" : "Start demo"}
         </button>
@@ -59,19 +73,16 @@ export function HostControls({ workflow, endpoint, onChange }: HostControlsProps
         <dd>{endpoint || "Not set"}</dd>
       </dl>
 
-      {invitation && (
+      {running && (
         <div className="flex flex-wrap items-center justify-between gap-3 border border-white/25 p-3">
-          <div className="min-w-0 text-xs">
-            <p className="text-muted">Demo invitation</p>
-            <code className="mt-1 block break-all">{invitation}</code>
-          </div>
+          <p className="text-xs text-muted">Demo invitation</p>
           <button
             type="button"
             className={buttonClass}
             disabled={busy}
             onClick={() =>
               void run(async () => {
-                await Clipboard.SetText(invitation);
+                await Clipboard.SetText(await Shell.CreateDemoInvitation());
               }, "Demo invitation copied")
             }
           >
@@ -108,6 +119,22 @@ export function HostControls({ workflow, endpoint, onChange }: HostControlsProps
           </button>
         )}
       </div>
+
+      {running && !pending && !approved && (
+        <form className="flex flex-wrap items-end gap-2" onSubmit={importResponse}>
+          <label className="grid min-w-48 flex-1 gap-1 text-xs text-muted">
+            Pairing response
+            <input
+              className="rounded-sm border border-white/25 bg-black px-3 py-2 text-xs text-white focus-visible:outline-2 focus-visible:outline-warning"
+              value={response}
+              onChange={(event) => setResponse(event.currentTarget.value)}
+              spellCheck={false}
+              required
+            />
+          </label>
+          <button type="submit" className={buttonClass} disabled={busy}>Review response</button>
+        </form>
+      )}
 
       {feedback && (
         <p className={feedback.error ? "text-xs text-warning" : "text-xs text-muted"} role="status">

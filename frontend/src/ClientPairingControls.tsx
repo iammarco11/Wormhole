@@ -1,0 +1,81 @@
+import { Clipboard } from "@wailsio/runtime";
+import { useState, type FormEvent } from "react";
+import { Shell, type ClientPairing, type WorkflowState } from "../bindings/github.com/iammarco11/Wormhole";
+
+const buttonClass =
+  "rounded-sm border border-white/40 px-3 py-2 text-xs hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-warning disabled:opacity-60";
+
+type ClientPairingProps = {
+  pairing: ClientPairing;
+  onChange: (workflow: WorkflowState) => void;
+};
+
+export function ClientPairingControls({ pairing, onChange }: ClientPairingProps) {
+  const [invitation, setInvitation] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [feedback, setFeedback] = useState<{ text: string; error: boolean }>();
+
+  async function run(action: () => Promise<void>, success?: string) {
+    setBusy(true);
+    setFeedback(undefined);
+    try {
+      await action();
+      if (success) setFeedback({ text: success, error: false });
+    } catch (error) {
+      setFeedback({
+        text: error instanceof Error ? error.message : "The pairing action failed.",
+        error: true,
+      });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function importInvitation(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    void run(async () => {
+      onChange(await Shell.ImportDemoInvitation(invitation));
+      setInvitation("");
+    });
+  }
+
+  return (
+    <section className="mb-4 space-y-3 border-t border-white/25 pt-3" aria-labelledby="pairing-heading">
+      <h2 id="pairing-heading" className="text-sm">Demo pairing</h2>
+      <form className="flex flex-wrap items-end gap-2" onSubmit={importInvitation}>
+        <label className="grid min-w-48 flex-1 gap-1 text-xs text-muted">
+          Host invitation
+          <input
+            className="rounded-sm border border-white/25 bg-black px-3 py-2 text-xs text-white focus-visible:outline-2 focus-visible:outline-warning"
+            value={invitation}
+            onChange={(event) => setInvitation(event.currentTarget.value)}
+            spellCheck={false}
+            required
+          />
+        </label>
+        <button type="submit" className={buttonClass} disabled={busy}>Import invitation</button>
+      </form>
+      {pairing.response && (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="text-xs">
+            <p>Imported host: {pairing.hostName}</p>
+            <p className="mt-1 text-muted">Paste the response on the host for review.</p>
+          </div>
+          <button
+            type="button"
+            className={buttonClass}
+            disabled={busy}
+            onClick={() => void run(() => Clipboard.SetText(pairing.response), "Pairing response copied")}
+          >
+            Copy response
+          </button>
+        </div>
+      )}
+      {feedback && (
+        <p className={feedback.error ? "text-xs text-warning" : "text-xs text-muted"} role="status">
+          {feedback.text}
+        </p>
+      )}
+    </section>
+  );
+}

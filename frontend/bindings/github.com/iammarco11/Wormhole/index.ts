@@ -7,6 +7,7 @@ export {
 };
 
 export type {
+    ClientPairing,
     DeviceProfile,
     HostSession,
     ShellInfo,
