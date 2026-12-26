@@ -10,6 +10,7 @@ export type {
     ClientPairing,
     DemoConnection,
     DeviceProfile,
+    HostKeyReview,
     HostSession,
     ShellInfo,
     ShellState,

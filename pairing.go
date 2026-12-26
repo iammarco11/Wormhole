@@ -1,134 +1,227 @@
 package main
 
 import (
+	"bytes"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"strings"
 )
 
-const demoCodePrefix = "wormhole-demo-v1:"
-const maxDemoCodeLength = 4096
+const pairingCodePrefix = "wormhole-wg-v1:"
+const maxPairingCodeLength = 4096
 
-type demoInvitation struct {
-	ID       string `json:"id"`
-	HostName string `json:"hostName"`
-	Endpoint string `json:"endpoint,omitempty"`
+type pairingInvitation struct {
+	ID            string `json:"id"`
+	HostName      string `json:"hostName"`
+	Endpoint      string `json:"endpoint,omitempty"`
+	HostPublicKey string `json:"hostPublicKey"`
 }
 
-type demoResponse struct {
-	InvitationID string `json:"invitationId"`
-	ClientName   string `json:"clientName"`
+type pairingResponse struct {
+	InvitationID    string `json:"invitationId"`
+	HostPublicKey   string `json:"hostPublicKey"`
+	ClientName      string `json:"clientName"`
+	ClientPublicKey string `json:"clientPublicKey"`
+}
+
+type HostKeyReview struct {
+	Name        string `json:"name"`
+	Fingerprint string `json:"fingerprint"`
 }
 
 type ClientPairing struct {
-	HostName string `json:"hostName"`
-	Endpoint string `json:"endpoint"`
-	Response string `json:"response"`
+	HostName        string        `json:"hostName"`
+	Endpoint        string        `json:"endpoint"`
+	HostFingerprint string        `json:"hostFingerprint"`
+	Response        string        `json:"response"`
+	Review          HostKeyReview `json:"review"`
 }
 
-func (s *Shell) CreateDemoInvitation() (string, error) {
+func clientPairing(peer pairedPeer, response string) ClientPairing {
+	return ClientPairing{
+		HostName: peer.Name, Endpoint: peer.Endpoint,
+		HostFingerprint: peer.fingerprint(), Response: response,
+	}
+}
+
+func (s *Shell) CreatePairingInvitation() (string, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
 	if s.info.Role != "Host" || s.workflow.Hosting != hostingActive {
-		return "", errors.New("start demo hosting before copying an invitation")
+		return "", errors.New("open pairing on the host before copying an invitation")
 	}
 	profile, err := s.loadProfile()
 	if err != nil {
 		return "", fmt.Errorf("load local profile: %w", err)
 	}
-	return encodeDemoCode("invite", demoInvitation{
-		ID:       s.workflow.Host.invitationID,
-		HostName: profile.Name,
-		Endpoint: profile.Endpoint,
+	return encodePairingCode("invite", pairingInvitation{
+		ID: s.workflow.Host.invitationID, HostName: profile.Name,
+		Endpoint: profile.Endpoint, HostPublicKey: s.publicKey.String(),
 	})
 }
 
-func (s *Shell) ImportDemoInvitation(code string) (WorkflowState, error) {
+func (s *Shell) ImportPairingInvitation(code string) (WorkflowState, error) {
 	if s.info.Role != "Client" {
 		return WorkflowState{}, errors.New("import the invitation on the client")
 	}
-	var invitation demoInvitation
-	if err := decodeDemoCode("invite", code, &invitation); err != nil {
+	var invitation pairingInvitation
+	if err := decodePairingCode("invite", code, &invitation); err != nil {
 		return WorkflowState{}, err
 	}
 	if strings.TrimSpace(invitation.ID) == "" {
-		return WorkflowState{}, errors.New("the invitation is missing a hosting session")
+		return WorkflowState{}, errors.New("the invitation is missing a pairing session")
+	}
+	key, err := parseWireGuardKey(invitation.HostPublicKey)
+	if err != nil || key == s.publicKey {
+		return WorkflowState{}, errors.New("the invitation has an invalid host public key")
 	}
 	host, err := normalizeProfile(DeviceProfile{Name: invitation.HostName, Endpoint: invitation.Endpoint})
 	if err != nil {
 		return WorkflowState{}, fmt.Errorf("invalid host profile in the invitation: %w", err)
 	}
+	invitation.HostName = host.Name
+	invitation.Endpoint = host.Endpoint
 
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
 	if s.workflow.Connection == connectionConnected {
-		return WorkflowState{}, errors.New("disconnect the demo connection before importing another host")
+		return WorkflowState{}, errors.New("disconnect before importing another invitation")
+	}
+	if peer := s.pairing.Peer; peer != nil && peer.PublicKey != invitation.HostPublicKey {
+		return WorkflowState{}, errors.New("forget the saved host before trusting a different key")
+	}
+	s.pendingInvitation = invitation
+	s.workflow.Client.Review = HostKeyReview{Name: host.Name, Fingerprint: keyFingerprint(key)}
+	return s.workflow, nil
+}
+
+func (s *Shell) ReviewHostKey(trust bool) (WorkflowState, error) {
+	if s.info.Role != "Client" {
+		return WorkflowState{}, errors.New("review the host key on the client")
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	invitation := s.pendingInvitation
+	if invitation.ID == "" {
+		return WorkflowState{}, errors.New("there is no host key to review")
+	}
+	if !trust {
+		s.pendingInvitation = pairingInvitation{}
+		s.workflow.Client.Review = HostKeyReview{}
+		return s.workflow, nil
+	}
+	if s.workflow.Connection == connectionConnected {
+		return WorkflowState{}, errors.New("disconnect before trusting a host invitation")
 	}
 	profile, err := s.loadProfile()
 	if err != nil {
 		return WorkflowState{}, fmt.Errorf("load local profile: %w", err)
 	}
-	response, err := encodeDemoCode("response", demoResponse{
-		InvitationID: invitation.ID,
-		ClientName:   profile.Name,
+	response, err := encodePairingCode("response", pairingResponse{
+		InvitationID: invitation.ID, HostPublicKey: invitation.HostPublicKey,
+		ClientName: profile.Name, ClientPublicKey: s.publicKey.String(),
 	})
 	if err != nil {
 		return WorkflowState{}, err
 	}
-	s.workflow.Client = ClientPairing{HostName: host.Name, Endpoint: host.Endpoint, Response: response}
-	s.workflow.PeerApproval = peerPending
+	peer := pairedPeer{Name: invitation.HostName, PublicKey: invitation.HostPublicKey, Endpoint: invitation.Endpoint}
+	if err := s.savePeer(&peer); err != nil {
+		return WorkflowState{}, err
+	}
+	s.pendingInvitation = pairingInvitation{}
+	s.workflow.PeerApproval = peerTrusted
+	s.workflow.Client = clientPairing(peer, response)
 	s.workflow.Connection = connectionDisconnected
 	s.workflow.Demo = DemoConnection{}
 	return s.workflow, nil
 }
 
-func (s *Shell) ImportDemoResponse(code string) (WorkflowState, error) {
+func (s *Shell) ForgetHost() (WorkflowState, error) {
+	if s.info.Role != "Client" {
+		return WorkflowState{}, errors.New("forget the saved host on the client")
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	if s.workflow.Connection == connectionConnected {
+		return WorkflowState{}, errors.New("disconnect before forgetting the host")
+	}
+	if err := s.savePeer(nil); err != nil {
+		return WorkflowState{}, err
+	}
+	s.pendingInvitation = pairingInvitation{}
+	s.workflow.PeerApproval = peerUnpaired
+	s.workflow.Client = ClientPairing{}
+	s.workflow.Connection = connectionDisconnected
+	s.workflow.Demo = DemoConnection{}
+	return s.workflow, nil
+}
+
+func (s *Shell) ImportPairingResponse(code string) (WorkflowState, error) {
 	return s.changeHost(func(state *WorkflowState) error {
 		if state.Hosting != hostingActive {
-			return errors.New("start demo hosting before importing a pairing response")
+			return errors.New("open pairing before importing a client response")
 		}
-		var response demoResponse
-		if err := decodeDemoCode("response", code, &response); err != nil {
+		var response pairingResponse
+		if err := decodePairingCode("response", code, &response); err != nil {
 			return err
 		}
-		if response.InvitationID != state.Host.invitationID {
-			return errors.New("this response belongs to a different hosting session. Copy a fresh invitation")
+		if response.InvitationID != state.Host.invitationID || response.HostPublicKey != s.publicKey.String() {
+			return errors.New("this response belongs to a different host or pairing session. Copy a fresh invitation")
 		}
-		clientName := strings.TrimSpace(response.ClientName)
-		if clientName == "" {
+		if state.PeerApproval != peerUnpaired {
+			return errors.New("resolve the pending request or revoke the approved client first")
+		}
+		key, err := parseWireGuardKey(response.ClientPublicKey)
+		if err != nil || key == s.publicKey {
+			return errors.New("the response has an invalid client public key")
+		}
+		name := strings.TrimSpace(response.ClientName)
+		if name == "" {
 			return errors.New("the response is missing a client name")
 		}
-		return queuePairingRequest(state, clientName)
+		state.Host.pendingPeer = pairedPeer{Name: name, PublicKey: key.String()}
+		state.Host.PeerName = name
+		state.Host.PeerFingerprint = keyFingerprint(key)
+		state.PeerApproval = peerPending
+		return nil
 	})
 }
 
-func encodeDemoCode(kind string, payload any) (string, error) {
+func encodePairingCode(kind string, payload any) (string, error) {
 	data, err := json.Marshal(payload)
 	if err != nil {
 		return "", err
 	}
-	code := demoCodePrefix + kind + ":" + base64.RawURLEncoding.EncodeToString(data)
-	if len(code) > maxDemoCodeLength {
+	code := pairingCodePrefix + kind + ":" + base64.RawURLEncoding.EncodeToString(data)
+	if len(code) > maxPairingCodeLength {
 		return "", errors.New("the pairing code is too long. Shorten the device name")
 	}
 	return code, nil
 }
 
-func decodeDemoCode(kind, code string, payload any) error {
+func decodePairingCode(kind, code string, payload any) error {
 	code = strings.TrimSpace(code)
-	if len(code) > maxDemoCodeLength {
+	if len(code) > maxPairingCodeLength {
 		return errors.New("the pairing code is too long")
 	}
-	encoded, ok := strings.CutPrefix(code, demoCodePrefix+kind+":")
+	encoded, ok := strings.CutPrefix(code, pairingCodePrefix+kind+":")
 	if !ok {
-		return fmt.Errorf("paste a Wormhole v1 %s code", kind)
+		return fmt.Errorf("paste a Wormhole WireGuard v1 %s code", kind)
 	}
 	data, err := base64.RawURLEncoding.DecodeString(encoded)
-	if err != nil || json.Unmarshal(data, payload) != nil {
+	if err != nil {
+		return fmt.Errorf("the %s code is malformed", kind)
+	}
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if decoder.Decode(payload) != nil || decoder.Decode(new(any)) != io.EOF {
 		return fmt.Errorf("the %s code is malformed", kind)
 	}
 	return nil

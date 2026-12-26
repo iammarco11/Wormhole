@@ -13,44 +13,48 @@ export function ConnectDemo(fail: boolean): $CancellablePromise<$models.Workflow
     return $Call.ByName("main.Shell.ConnectDemo", fail);
 }
 
-export function CreateDemoInvitation(): $CancellablePromise<string> {
-    return $Call.ByName("main.Shell.CreateDemoInvitation");
+export function CreatePairingInvitation(): $CancellablePromise<string> {
+    return $Call.ByName("main.Shell.CreatePairingInvitation");
 }
 
 export function DisconnectDemo(): $CancellablePromise<$models.WorkflowState> {
     return $Call.ByName("main.Shell.DisconnectDemo");
 }
 
-export function ImportDemoInvitation(code: string): $CancellablePromise<$models.WorkflowState> {
-    return $Call.ByName("main.Shell.ImportDemoInvitation", code);
+export function ForgetHost(): $CancellablePromise<$models.WorkflowState> {
+    return $Call.ByName("main.Shell.ForgetHost");
 }
 
-export function ImportDemoResponse(code: string): $CancellablePromise<$models.WorkflowState> {
-    return $Call.ByName("main.Shell.ImportDemoResponse", code);
+export function ImportPairingInvitation(code: string): $CancellablePromise<$models.WorkflowState> {
+    return $Call.ByName("main.Shell.ImportPairingInvitation", code);
+}
+
+export function ImportPairingResponse(code: string): $CancellablePromise<$models.WorkflowState> {
+    return $Call.ByName("main.Shell.ImportPairingResponse", code);
 }
 
 export function Info(): $CancellablePromise<$models.ShellInfo> {
     return $Call.ByName("main.Shell.Info");
 }
 
-export function RequestDemoPairing(): $CancellablePromise<$models.WorkflowState> {
-    return $Call.ByName("main.Shell.RequestDemoPairing");
+export function ReviewHostKey(trust: boolean): $CancellablePromise<$models.WorkflowState> {
+    return $Call.ByName("main.Shell.ReviewHostKey", trust);
 }
 
-export function ReviewDemoRequest(approve: boolean): $CancellablePromise<$models.WorkflowState> {
-    return $Call.ByName("main.Shell.ReviewDemoRequest", approve);
+export function ReviewPairingRequest(approve: boolean): $CancellablePromise<$models.WorkflowState> {
+    return $Call.ByName("main.Shell.ReviewPairingRequest", approve);
 }
 
-export function RevokeDemoPeer(): $CancellablePromise<$models.WorkflowState> {
-    return $Call.ByName("main.Shell.RevokeDemoPeer");
+export function RevokePeer(): $CancellablePromise<$models.WorkflowState> {
+    return $Call.ByName("main.Shell.RevokePeer");
 }
 
 export function SaveProfile(profile: $models.DeviceProfile): $CancellablePromise<$models.DeviceProfile> {
     return $Call.ByName("main.Shell.SaveProfile", profile);
 }
 
-export function SetDemoHosting(enabled: boolean): $CancellablePromise<$models.WorkflowState> {
-    return $Call.ByName("main.Shell.SetDemoHosting", enabled);
+export function SetPairingOpen(enabled: boolean): $CancellablePromise<$models.WorkflowState> {
+    return $Call.ByName("main.Shell.SetPairingOpen", enabled);
 }
 
 export function State(): $CancellablePromise<$models.ShellState> {

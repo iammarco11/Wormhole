@@ -11,14 +11,17 @@ const (
 	peerUnpaired   = "unpaired"
 	peerPending    = "pending"
 	peerApproved   = "approved"
+	peerTrusted    = "trusted"
 )
 
 type HostSession struct {
-	PeerName     string `json:"peerName"`
-	invitationID string
+	PeerName        string `json:"peerName"`
+	PeerFingerprint string `json:"peerFingerprint"`
+	invitationID    string
+	pendingPeer     pairedPeer
 }
 
-func (s *Shell) SetDemoHosting(enabled bool) (WorkflowState, error) {
+func (s *Shell) SetPairingOpen(enabled bool) (WorkflowState, error) {
 	return s.changeHost(func(state *WorkflowState) error {
 		if enabled {
 			if state.Hosting == hostingStopped {
@@ -32,62 +35,54 @@ func (s *Shell) SetDemoHosting(enabled bool) (WorkflowState, error) {
 		state.Host.invitationID = ""
 		if state.PeerApproval == peerPending {
 			state.PeerApproval = peerUnpaired
-			state.Host.PeerName = ""
+			state.Host = HostSession{}
 		}
 		return nil
 	})
 }
 
-func (s *Shell) RequestDemoPairing() (WorkflowState, error) {
-	return s.changeHost(func(state *WorkflowState) error {
-		return queuePairingRequest(state, "Demo Mac")
-	})
-}
-
-func queuePairingRequest(state *WorkflowState, clientName string) error {
-	if state.Hosting != hostingActive {
-		return errors.New("start demo hosting before accepting a pairing request")
-	}
-	if state.PeerApproval != peerUnpaired {
-		return errors.New("resolve the existing request or revoke the approved client first")
-	}
-
-	state.PeerApproval = peerPending
-	state.Host.PeerName = clientName
-	return nil
-}
-
-func (s *Shell) ReviewDemoRequest(approve bool) (WorkflowState, error) {
+func (s *Shell) ReviewPairingRequest(approve bool) (WorkflowState, error) {
 	return s.changeHost(func(state *WorkflowState) error {
 		if state.PeerApproval != peerPending {
 			return errors.New("there is no pending pairing request")
 		}
 
 		if approve {
+			peer := state.Host.pendingPeer
+			if err := s.savePeer(&peer); err != nil {
+				return err
+			}
 			state.PeerApproval = peerApproved
+			state.Host.pendingPeer = pairedPeer{}
 		} else {
 			state.PeerApproval = peerUnpaired
-			state.Host.PeerName = ""
+			state.Host = HostSession{invitationID: state.Host.invitationID}
 		}
 		return nil
 	})
 }
 
-func (s *Shell) RevokeDemoPeer() (WorkflowState, error) {
+func (s *Shell) RevokePeer() (WorkflowState, error) {
 	return s.changeHost(func(state *WorkflowState) error {
 		if state.PeerApproval != peerApproved {
 			return errors.New("there is no approved client")
 		}
 
+		if err := s.savePeer(nil); err != nil {
+			return err
+		}
 		state.PeerApproval = peerUnpaired
-		state.Host.PeerName = ""
+		state.Host = HostSession{}
+		if state.Hosting == hostingActive {
+			state.Host.invitationID = rand.Text()
+		}
 		return nil
 	})
 }
 
 func (s *Shell) changeHost(change func(*WorkflowState) error) (WorkflowState, error) {
 	if s.info.Role != "Host" {
-		return WorkflowState{}, errors.New("demo hosting controls are available on the host")
+		return WorkflowState{}, errors.New("host pairing controls are available on the host")
 	}
 
 	s.mu.Lock()

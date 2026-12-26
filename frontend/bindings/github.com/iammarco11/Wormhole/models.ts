@@ -4,7 +4,9 @@
 export interface ClientPairing {
     "hostName": string;
     "endpoint": string;
+    "hostFingerprint": string;
     "response": string;
+    "review": HostKeyReview;
 }
 
 export interface DemoConnection {
@@ -17,8 +19,14 @@ export interface DeviceProfile {
     "endpoint": string;
 }
 
+export interface HostKeyReview {
+    "name": string;
+    "fingerprint": string;
+}
+
 export interface HostSession {
     "peerName": string;
+    "peerFingerprint": string;
 }
 
 export interface ShellInfo {
@@ -30,6 +38,7 @@ export interface ShellState {
     "info": ShellInfo;
     "profile": DeviceProfile;
     "workflow": WorkflowState;
+    "fingerprint": string;
 }
 
 export interface WorkflowState {

@@ -7,11 +7,11 @@ import (
 
 func TestProfilesPersistByRole(t *testing.T) {
 	dir := t.TempDir()
-	host, err := newShell("windows", dir)
+	host, err := newShell("windows", dir, dir)
 	if err != nil {
 		t.Fatal(err)
 	}
-	client, err := newShell("darwin", dir)
+	client, err := newShell("darwin", dir, dir)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -48,7 +48,7 @@ func TestProfilesPersistByRole(t *testing.T) {
 		{goos: "windows", want: hostProfile},
 		{goos: "darwin", want: clientProfile},
 	} {
-		reopened, err := newShell(tc.goos, dir)
+		reopened, err := newShell(tc.goos, dir, dir)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -64,7 +64,7 @@ func TestProfilesPersistByRole(t *testing.T) {
 
 func TestWorkflowStateStartsFresh(t *testing.T) {
 	dir := t.TempDir()
-	client, err := newShell("darwin", dir)
+	client, err := newShell("darwin", dir, dir)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -80,7 +80,7 @@ func TestWorkflowStateStartsFresh(t *testing.T) {
 		t.Fatalf("saved profile changed the current session: %+v", current.Workflow)
 	}
 
-	reopened, err := newShell("darwin", dir)
+	reopened, err := newShell("darwin", dir, dir)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -95,7 +95,7 @@ func TestWorkflowStateStartsFresh(t *testing.T) {
 }
 
 func TestInvalidProfileLeavesSavedSettingsIntact(t *testing.T) {
-	client, err := newShell("darwin", t.TempDir())
+	client, err := newShell("darwin", t.TempDir(), t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -125,7 +125,7 @@ func TestInvalidProfileLeavesSavedSettingsIntact(t *testing.T) {
 }
 
 func TestCorruptProfileIsReported(t *testing.T) {
-	client, err := newShell("darwin", t.TempDir())
+	client, err := newShell("darwin", t.TempDir(), t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}

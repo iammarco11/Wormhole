@@ -65,6 +65,14 @@ func normalizeProfile(profile DeviceProfile) (DeviceProfile, error) {
 }
 
 func saveProfileFile(path string, profile DeviceProfile) error {
+	data, err := json.MarshalIndent(profile, "", "  ")
+	if err != nil {
+		return err
+	}
+	return writeLocalFile(path, append(data, '\n'), false)
+}
+
+func writeLocalFile(path string, data []byte, createOnly bool) error {
 	dir := filepath.Dir(path)
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return err
@@ -78,9 +86,7 @@ func saveProfileFile(path string, profile DeviceProfile) error {
 	defer os.Remove(temp.Name())
 	defer temp.Close()
 
-	encoder := json.NewEncoder(temp)
-	encoder.SetIndent("", "  ")
-	if err := encoder.Encode(profile); err != nil {
+	if _, err := temp.Write(data); err != nil {
 		return err
 	}
 	if err := temp.Sync(); err != nil {
@@ -88,6 +94,10 @@ func saveProfileFile(path string, profile DeviceProfile) error {
 	}
 	if err := temp.Close(); err != nil {
 		return err
+	}
+	if createOnly {
+		// Publish a complete first identity without overwriting a concurrent launch.
+		return os.Link(temp.Name(), path)
 	}
 	return os.Rename(temp.Name(), path)
 }

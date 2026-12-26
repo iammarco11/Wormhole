@@ -52,6 +52,9 @@ function App() {
 
       {state && (
         <>
+          <p className="pb-4 text-xs text-muted">
+            This device key fingerprint <code className="break-all text-white">{state.fingerprint}</code>
+          </p>
           {state.info.role === "Host" ? (
             <HostControls
               workflow={state.workflow}

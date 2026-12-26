@@ -18,7 +18,7 @@ func TestDemoConnectionUsesEndpointOverrideWithoutRePairing(t *testing.T) {
 	if connected.Connection != connectionConnected || connected.Demo.Endpoint != "203.0.113.10:51820" {
 		t.Fatalf("expected a simulated connection to the invitation endpoint: %+v", connected)
 	}
-	if _, err := client.ImportDemoInvitation(invitation); err == nil {
+	if _, err := client.ImportPairingInvitation(invitation); err == nil {
 		t.Fatal("a connected client accepted a replacement invitation")
 	}
 
@@ -111,14 +111,17 @@ func importTestHost(t *testing.T, endpoint string) (*Shell, string) {
 	if _, err := host.SaveProfile(DeviceProfile{Name: "Home PC", Endpoint: endpoint}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := host.SetDemoHosting(true); err != nil {
+	if _, err := host.SetPairingOpen(true); err != nil {
 		t.Fatal(err)
 	}
-	invitation, err := host.CreateDemoInvitation()
+	invitation, err := host.CreatePairingInvitation()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := client.ImportDemoInvitation(invitation); err != nil {
+	if _, err := client.ImportPairingInvitation(invitation); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := client.ReviewHostKey(true); err != nil {
 		t.Fatal(err)
 	}
 	return client, invitation

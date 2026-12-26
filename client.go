@@ -25,7 +25,7 @@ func (s *Shell) ConnectDemo(fail bool) (WorkflowState, error) {
 	defer s.mu.Unlock()
 
 	if s.workflow.Client.HostName == "" {
-		return WorkflowState{}, errors.New("import a host invitation before connecting")
+		return WorkflowState{}, errors.New("review and trust a host before connecting")
 	}
 	if s.workflow.Connection == connectionConnected {
 		return WorkflowState{}, errors.New("disconnect the current demo connection first")

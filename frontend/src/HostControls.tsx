@@ -30,7 +30,7 @@ export function HostControls({ workflow, endpoint, onChange }: HostControlsProps
       if (success) setFeedback({ text: success, error: false });
     } catch (error) {
       setFeedback({
-        text: error instanceof Error ? error.message : "The demo action failed.",
+        text: error instanceof Error ? error.message : "The pairing action failed.",
         error: true,
       });
     } finally {
@@ -41,7 +41,7 @@ export function HostControls({ workflow, endpoint, onChange }: HostControlsProps
   function importResponse(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     void run(async () => {
-      const next = await Shell.ImportDemoResponse(response);
+      const next = await Shell.ImportPairingResponse(response);
       setResponse("");
       return next;
     });
@@ -51,20 +51,20 @@ export function HostControls({ workflow, endpoint, onChange }: HostControlsProps
     <section className="mb-4 space-y-3 border-t border-white/25 pt-3" aria-labelledby="host-heading">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
-          <h2 id="host-heading" className="text-sm">Demo hosting</h2>
-          <p className="mt-1 text-xs text-muted" aria-live="polite">{running ? "Running" : "Stopped"}</p>
+          <h2 id="host-heading" className="text-sm">WireGuard pairing</h2>
+          <p className="mt-1 text-xs text-muted" aria-live="polite">{running ? "Pairing open" : "Pairing closed"}</p>
         </div>
         <button
           type="button"
           className={buttonClass}
           disabled={busy}
           onClick={() => void run(async () => {
-            const next = await Shell.SetDemoHosting(!running);
+            const next = await Shell.SetPairingOpen(!running);
             setResponse("");
             return next;
           })}
         >
-          {running ? "Stop demo" : "Start demo"}
+          {running ? "Close pairing" : "Open pairing"}
         </button>
       </div>
 
@@ -75,15 +75,15 @@ export function HostControls({ workflow, endpoint, onChange }: HostControlsProps
 
       {running && (
         <div className="flex flex-wrap items-center justify-between gap-3 border border-white/25 p-3">
-          <p className="text-xs text-muted">Demo invitation</p>
+          <p className="text-xs text-muted">WireGuard invitation</p>
           <button
             type="button"
             className={buttonClass}
             disabled={busy}
             onClick={() =>
               void run(async () => {
-                await Clipboard.SetText(await Shell.CreateDemoInvitation());
-              }, "Demo invitation copied")
+                await Clipboard.SetText(await Shell.CreatePairingInvitation());
+              }, "WireGuard invitation copied")
             }
           >
             Copy invitation
@@ -93,29 +93,30 @@ export function HostControls({ workflow, endpoint, onChange }: HostControlsProps
 
       <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/25 pt-3">
         <div>
-          <h3 className="text-sm">Pairing</h3>
+          <h3 className="text-sm">Client</h3>
           <p className="mt-1 text-xs text-muted" aria-live="polite">
             {pending ? `${peerName} requests access` : approved ? `Approved client: ${peerName}` : "No approved client"}
           </p>
+          {(pending || approved) && (
+            <p className="mt-1 text-xs text-muted">
+              Client key fingerprint <code className="break-all text-white">{workflow.host.peerFingerprint}</code>
+            </p>
+          )}
+          {pending && <p className="mt-1 text-xs text-muted">Compare the fingerprint with the client before approving.</p>}
         </div>
         {pending && (
           <div className="flex flex-wrap gap-2">
-            <button type="button" className={buttonClass} disabled={busy} onClick={() => void run(() => Shell.ReviewDemoRequest(true))}>
+            <button type="button" className={buttonClass} disabled={busy} onClick={() => void run(() => Shell.ReviewPairingRequest(true))}>
               Approve
             </button>
-            <button type="button" className={buttonClass} disabled={busy} onClick={() => void run(() => Shell.ReviewDemoRequest(false))}>
+            <button type="button" className={buttonClass} disabled={busy} onClick={() => void run(() => Shell.ReviewPairingRequest(false))}>
               Decline
             </button>
           </div>
         )}
         {approved && (
-          <button type="button" className={buttonClass} disabled={busy} onClick={() => void run(Shell.RevokeDemoPeer)}>
+          <button type="button" className={buttonClass} disabled={busy} onClick={() => void run(Shell.RevokePeer)}>
             Revoke client
-          </button>
-        )}
-        {running && !pending && !approved && (
-          <button type="button" className={buttonClass} disabled={busy} onClick={() => void run(Shell.RequestDemoPairing)}>
-            Simulate request
           </button>
         )}
       </div>

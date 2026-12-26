@@ -55,7 +55,7 @@ export function ClientConnectionControls({
         )}
       </dl>
       {!workflow.client.hostName && (
-        <p className="text-xs text-muted">Import a host invitation to start the demo.</p>
+        <p className="text-xs text-muted">Import a host invitation and trust its key to start the demo.</p>
       )}
       <div className="flex flex-wrap gap-2">
         {connected ? (

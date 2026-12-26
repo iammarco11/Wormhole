@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"path/filepath"
 	"sync"
+
+	"golang.zx2c4.com/wireguard/wgctrl/wgtypes"
 )
 
 type ShellInfo struct {
@@ -21,41 +23,65 @@ type WorkflowState struct {
 }
 
 type ShellState struct {
-	Info     ShellInfo     `json:"info"`
-	Profile  DeviceProfile `json:"profile"`
-	Workflow WorkflowState `json:"workflow"`
+	Info        ShellInfo     `json:"info"`
+	Profile     DeviceProfile `json:"profile"`
+	Workflow    WorkflowState `json:"workflow"`
+	Fingerprint string        `json:"fingerprint"`
 }
 
 type Shell struct {
-	info        ShellInfo
-	workflow    WorkflowState
-	profilePath string
-	mu          sync.Mutex
+	info              ShellInfo
+	workflow          WorkflowState
+	profilePath       string
+	pairingPath       string
+	pairing           pairingRecord
+	publicKey         wgtypes.Key
+	pendingInvitation pairingInvitation
+	mu                sync.Mutex
 }
 
-func newShell(goos, configDir string) (*Shell, error) {
+func newShell(goos, configDir, pairingRoot string) (*Shell, error) {
 	var info ShellInfo
-	var profileFile string
+	var role string
 	switch goos {
 	case "windows":
 		info = ShellInfo{Role: "Host", Platform: "Windows"}
-		profileFile = "host.json"
+		role = "host"
 	case "darwin":
 		info = ShellInfo{Role: "Client", Platform: "macOS"}
-		profileFile = "client.json"
+		role = "client"
 	default:
 		return nil, fmt.Errorf("unsupported platform %q: Wormhole runs on Windows and macOS", goos)
 	}
 
-	return &Shell{
+	pairingPath := filepath.Join(pairingRoot, "Wormhole", "pairing", role+".state")
+	pairing, publicKey, err := loadOrCreateIdentity(pairingPath)
+	if err != nil {
+		return nil, fmt.Errorf("open local WireGuard identity: %w", err)
+	}
+	shell := &Shell{
 		info:        info,
-		profilePath: filepath.Join(configDir, "Wormhole", profileFile),
+		profilePath: filepath.Join(configDir, "Wormhole", role+".json"),
+		pairingPath: pairingPath,
+		pairing:     pairing,
+		publicKey:   publicKey,
 		workflow: WorkflowState{
 			Hosting:      hostingStopped,
 			PeerApproval: peerUnpaired,
 			Connection:   connectionDisconnected,
 		},
-	}, nil
+	}
+	if peer := pairing.Peer; peer != nil {
+		if role == "host" {
+			shell.workflow.PeerApproval = peerApproved
+			shell.workflow.Host.PeerName = peer.Name
+			shell.workflow.Host.PeerFingerprint = peer.fingerprint()
+		} else {
+			shell.workflow.PeerApproval = peerTrusted
+			shell.workflow.Client = clientPairing(*peer, "")
+		}
+	}
+	return shell, nil
 }
 
 func (s *Shell) Info() ShellInfo {
@@ -70,5 +96,5 @@ func (s *Shell) State() (ShellState, error) {
 	if err != nil {
 		return ShellState{}, fmt.Errorf("load local profile: %w", err)
 	}
-	return ShellState{Info: s.info, Profile: profile, Workflow: s.workflow}, nil
+	return ShellState{Info: s.info, Profile: profile, Workflow: s.workflow, Fingerprint: keyFingerprint(s.publicKey)}, nil
 }

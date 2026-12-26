@@ -18,21 +18,21 @@ The window displays its platform, role, and current workflow status. Use **Local
 
 The app saves the profile under `~/Library/Application Support/Wormhole/client.json` on macOS and `%APPDATA%\Wormhole\host.json` on Windows. Workflow status starts fresh each time the app opens.
 
-## Demo pairing
+## WireGuard pairing
 
-1. On Windows, start demo hosting and select **Copy invitation**. The invitation contains the saved host name and optional endpoint.
-2. On macOS, paste it into **Host invitation**, select **Import invitation**, then **Copy response**.
-3. On Windows, paste the response into **Pairing response** and select **Review response**. Approve or decline the request, or revoke the approved client later.
+1. On Windows, select **Open pairing**, then **Copy invitation**. The invitation contains the saved host name, public key, and optional endpoint.
+2. On macOS, paste it into **Host invitation** and select **Import invitation**. Compare the displayed fingerprint with **This device key fingerprint** on the host over a trusted channel. Select **Trust host key**, then **Copy response**.
+3. On Windows, paste the response into **Pairing response** and select **Review response**. Compare the fingerprint with the one displayed on the client, then approve or decline the request. **Revoke client** removes the saved approval.
 
-**Simulate request** creates a local request for testing the host on one machine. Demo codes are for manual exchange, and pairing state resets when the app exits.
+The private key stays in local pairing storage. On macOS the pairing directory and files use owner-only permissions. On Windows the pairing data is stored under `%LOCALAPPDATA%\Wormhole\pairing`, protected with Windows DPAPI and restricted to the current user and LocalSystem. The `wormhole-wg-v1` codes exchange public keys. The approved client and trusted host survive a restart. Open a fresh invitation to generate a new response after restarting.
 
 ## Demo connection
 
-After importing a host invitation on macOS, select **Connect demo**, **Disconnect demo**, or **Simulate failure**. These controls simulate the outcome locally. Host approval stays on the host until a real tunnel can confirm it.
+After trusting a host key on macOS, select **Connect demo**, **Disconnect demo**, or **Simulate failure**. These controls simulate connection outcomes locally. Host approval stays on the host until a real tunnel can confirm it.
 
 The invitation supplies the default endpoint. Save an **Endpoint override** in the local profile to use a different address for the next connection without changing the imported host. Clearing the override restores the invitation endpoint.
 
-Run `go test ./...` after building the frontend to check platform roles, workflow startup, profile persistence, and demo host controls.
+Run `go test ./...` after building the frontend to check platform roles, identity and peer persistence, WireGuard key exchange, and connection state.
 
 ## Regenerate the Go bindings
 

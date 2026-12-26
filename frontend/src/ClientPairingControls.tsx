@@ -38,14 +38,14 @@ export function ClientPairingControls({
   function importInvitation(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     void run(async () => {
-      onChange(await Shell.ImportDemoInvitation(invitation));
+      onChange(await Shell.ImportPairingInvitation(invitation));
       setInvitation("");
     });
   }
 
   return (
     <section className="mb-4 space-y-3 border-t border-white/25 pt-3" aria-labelledby="pairing-heading">
-      <h2 id="pairing-heading" className="text-sm">Demo pairing</h2>
+      <h2 id="pairing-heading" className="text-sm">WireGuard pairing</h2>
       <form className="flex flex-wrap items-end gap-2" onSubmit={importInvitation}>
         <label className="grid min-w-48 flex-1 gap-1 text-xs text-muted">
           Host invitation
@@ -60,20 +60,48 @@ export function ClientPairingControls({
         </label>
         <button type="submit" className={buttonClass} disabled={busy || connected}>Import invitation</button>
       </form>
-      {pairing.response && (
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="text-xs">
-            <p>Imported host: {pairing.hostName}</p>
-            <p className="mt-1 text-muted">Paste the response on the host for review.</p>
+      {pairing.review.name && (
+        <div className="space-y-2 rounded-sm border border-white/25 p-3 text-xs">
+          <p>Review host: {pairing.review.name}</p>
+          <p className="text-muted">
+            Host key fingerprint <code className="break-all text-white">{pairing.review.fingerprint}</code>
+          </p>
+          <p className="text-muted">Compare the fingerprint with the host before trusting it.</p>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" className={buttonClass} disabled={busy || connected}
+              onClick={() => void run(async () => onChange(await Shell.ReviewHostKey(true)))}>
+              Trust host key
+            </button>
+            <button type="button" className={buttonClass} disabled={busy}
+              onClick={() => void run(async () => onChange(await Shell.ReviewHostKey(false)))}>
+              Cancel review
+            </button>
           </div>
-          <button
-            type="button"
-            className={buttonClass}
-            disabled={busy}
-            onClick={() => void run(() => Clipboard.SetText(pairing.response), "Pairing response copied")}
-          >
-            Copy response
-          </button>
+        </div>
+      )}
+      {pairing.hostName && (
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="text-xs">
+            <p>Trusted host: {pairing.hostName}</p>
+            <p className="mt-1 text-muted">
+              Host key fingerprint <code className="break-all text-white">{pairing.hostFingerprint}</code>
+            </p>
+            {pairing.response && !pairing.review.name && (
+              <p className="mt-1 text-muted">Paste the response on the host for approval.</p>
+            )}
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {pairing.response && !pairing.review.name && (
+              <button type="button" className={buttonClass} disabled={busy}
+                onClick={() => void run(() => Clipboard.SetText(pairing.response), "Pairing response copied")}>
+                Copy response
+              </button>
+            )}
+            <button type="button" className={buttonClass} disabled={busy || connected}
+              onClick={() => void run(async () => onChange(await Shell.ForgetHost()))}>
+              Forget host
+            </button>
+          </div>
         </div>
       )}
       {feedback && (
