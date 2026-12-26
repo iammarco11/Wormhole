@@ -1,0 +1,56 @@
+:root {
+  color-scheme: dark;
+  font-family: system-ui, sans-serif;
+  color: #f0f4fa;
+  background: #0f141c;
+  font-synthesis: none;
+}
+
+body {
+  margin: 0;
+}
+
+.shell {
+  max-width: 32rem;
+  margin-inline: auto;
+  padding: clamp(1.5rem, 7vw, 3.5rem);
+}
+
+h1 {
+  margin: 0 0 1.25rem;
+  font-size: 1.125rem;
+  font-weight: 650;
+}
+
+.device {
+  border: 1px solid #344052;
+  border-radius: 1rem;
+  padding: clamp(1.25rem, 5vw, 2rem);
+  background: #19212e;
+}
+
+.device h2 {
+  margin: 0;
+  font-size: clamp(1.75rem, 6vw, 2.5rem);
+  letter-spacing: -0.04em;
+}
+
+.device p {
+  margin: 0.5rem 0 0;
+  color: #afbed0;
+}
+
+.device .status {
+  margin-top: 1.5rem;
+  padding-top: 1rem;
+  border-top: 1px solid #344052;
+  font-size: 0.875rem;
+}
+
+.status[data-state="ready"] {
+  color: #92e6c1;
+}
+
+.status[data-state="error"] {
+  color: #ffb4a9;
+}
