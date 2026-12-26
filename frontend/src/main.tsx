@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { Shell, type ShellState } from "../bindings/github.com/iammarco11/Wormhole";
+import { Shell, type ShellState, type WorkflowState } from "../bindings/github.com/iammarco11/Wormhole";
+import { ClientConnectionControls } from "./ClientConnectionControls";
 import { ClientPairingControls } from "./ClientPairingControls";
 import { HostControls } from "./HostControls";
 import { ProfileForm } from "./ProfileForm";
@@ -9,12 +10,17 @@ import "./style.css";
 function App() {
   const [state, setState] = useState<ShellState>();
   const [loadError, setLoadError] = useState("");
+  const [clientBusy, setClientBusy] = useState(false);
 
   useEffect(() => {
     Shell.State().then(setState, (error: unknown) =>
       setLoadError(error instanceof Error ? error.message : "Could not load the local profile."),
     );
   }, []);
+
+  function changeWorkflow(workflow: WorkflowState) {
+    setState((current) => current && { ...current, workflow });
+  }
 
   const status = state ? "ready" : loadError ? "error" : "loading";
   const statusText = {
@@ -50,28 +56,29 @@ function App() {
             <HostControls
               workflow={state.workflow}
               endpoint={state.profile.endpoint}
-              onChange={(workflow) => setState((current) => current && { ...current, workflow })}
+              onChange={changeWorkflow}
             />
           ) : (
             <>
-              <dl className="flex gap-8 pb-4 text-xs">
-                <div>
-                  <dt className="text-muted">Connection</dt>
-                  <dd className="mt-1 capitalize">{state.workflow.connection}</dd>
-                </div>
-                <div>
-                  <dt className="text-muted">Peer</dt>
-                  <dd className="mt-1 capitalize">{state.workflow.peerApproval}</dd>
-                </div>
-              </dl>
+              <ClientConnectionControls
+                workflow={state.workflow}
+                endpointOverride={state.profile.endpoint}
+                busy={clientBusy}
+                onBusyChange={setClientBusy}
+                onChange={changeWorkflow}
+              />
               <ClientPairingControls
                 pairing={state.workflow.client}
-                onChange={(workflow) => setState((current) => current && { ...current, workflow })}
+                connected={state.workflow.connection === "connected"}
+                busy={clientBusy}
+                onBusyChange={setClientBusy}
+                onChange={changeWorkflow}
               />
             </>
           )}
           <ProfileForm
             initialProfile={state.profile}
+            endpointLabel={state.info.role === "Client" ? "Endpoint override (optional)" : undefined}
             onSaved={(profile) => setState((current) => current && { ...current, profile })}
           />
         </>

@@ -12,11 +12,12 @@ type ShellInfo struct {
 }
 
 type WorkflowState struct {
-	Hosting      string        `json:"hosting"`
-	PeerApproval string        `json:"peerApproval"`
-	Connection   string        `json:"connection"`
-	Host         HostSession   `json:"host"`
-	Client       ClientPairing `json:"client"`
+	Hosting      string         `json:"hosting"`
+	PeerApproval string         `json:"peerApproval"`
+	Connection   string         `json:"connection"`
+	Host         HostSession    `json:"host"`
+	Client       ClientPairing  `json:"client"`
+	Demo         DemoConnection `json:"demo"`
 }
 
 type ShellState struct {
@@ -52,7 +53,7 @@ func newShell(goos, configDir string) (*Shell, error) {
 		workflow: WorkflowState{
 			Hosting:      hostingStopped,
 			PeerApproval: peerUnpaired,
-			Connection:   "disconnected",
+			Connection:   connectionDisconnected,
 		},
 	}, nil
 }

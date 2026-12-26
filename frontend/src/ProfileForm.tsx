@@ -6,10 +6,11 @@ const inputClass =
 
 type ProfileFormProps = {
   initialProfile: DeviceProfile;
+  endpointLabel?: string;
   onSaved: (profile: DeviceProfile) => void;
 };
 
-export function ProfileForm({ initialProfile, onSaved }: ProfileFormProps) {
+export function ProfileForm({ initialProfile, endpointLabel = "Endpoint (optional)", onSaved }: ProfileFormProps) {
   const [profile, setProfile] = useState(initialProfile);
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState<{ text: string; error: boolean }>();
@@ -52,7 +53,7 @@ export function ProfileForm({ initialProfile, onSaved }: ProfileFormProps) {
           />
         </label>
         <label className="grid gap-1 text-xs text-muted">
-          Endpoint (optional)
+          {endpointLabel}
           <input
             className={inputClass + " text-white"}
             name="endpoint"

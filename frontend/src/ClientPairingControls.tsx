@@ -7,16 +7,20 @@ const buttonClass =
 
 type ClientPairingProps = {
   pairing: ClientPairing;
+  connected: boolean;
+  busy: boolean;
+  onBusyChange: (busy: boolean) => void;
   onChange: (workflow: WorkflowState) => void;
 };
 
-export function ClientPairingControls({ pairing, onChange }: ClientPairingProps) {
+export function ClientPairingControls({
+  pairing, connected, busy, onBusyChange, onChange,
+}: ClientPairingProps) {
   const [invitation, setInvitation] = useState("");
-  const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState<{ text: string; error: boolean }>();
 
   async function run(action: () => Promise<void>, success?: string) {
-    setBusy(true);
+    onBusyChange(true);
     setFeedback(undefined);
     try {
       await action();
@@ -27,7 +31,7 @@ export function ClientPairingControls({ pairing, onChange }: ClientPairingProps)
         error: true,
       });
     } finally {
-      setBusy(false);
+      onBusyChange(false);
     }
   }
 
@@ -49,11 +53,12 @@ export function ClientPairingControls({ pairing, onChange }: ClientPairingProps)
             className="rounded-sm border border-white/25 bg-black px-3 py-2 text-xs text-white focus-visible:outline-2 focus-visible:outline-warning"
             value={invitation}
             onChange={(event) => setInvitation(event.currentTarget.value)}
+            disabled={busy || connected}
             spellCheck={false}
             required
           />
         </label>
-        <button type="submit" className={buttonClass} disabled={busy}>Import invitation</button>
+        <button type="submit" className={buttonClass} disabled={busy || connected}>Import invitation</button>
       </form>
       {pairing.response && (
         <div className="flex flex-wrap items-center justify-between gap-2">
