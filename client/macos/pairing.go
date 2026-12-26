@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/iammarco11/Wormhole/client/macos/connection"
 	"github.com/iammarco11/Wormhole/core/config"
 	"github.com/iammarco11/Wormhole/core/types"
 	"github.com/iammarco11/Wormhole/pairing"
@@ -85,7 +84,8 @@ func (client *Pairing) ReviewHostKey(state *types.WorkflowState, profiles config
 	client.pendingInvitation = pairing.Invitation{}
 	state.PeerApproval = types.PeerTrusted
 	state.Client = clientPairing(peer, response)
-	connection.DisconnectDemo(state)
+	state.Connection = types.ConnectionDisconnected
+	state.Tunnel = types.ClientTunnel{}
 	return nil
 }
 
@@ -99,7 +99,8 @@ func (client *Pairing) ForgetHost(state *types.WorkflowState) error {
 	client.pendingInvitation = pairing.Invitation{}
 	state.PeerApproval = types.PeerUnpaired
 	state.Client = types.ClientPairing{}
-	connection.DisconnectDemo(state)
+	state.Connection = types.ConnectionDisconnected
+	state.Tunnel = types.ClientTunnel{}
 	return nil
 }
 

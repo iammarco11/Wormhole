@@ -34,13 +34,15 @@ type Shell struct {
 	fingerprint string
 	identity    *pairing.Identity
 	hostService HostService
+	clientDial  connection.Dialer
+	session     connection.Session
 	host        *windows.Pairing
 	client      *macos.Pairing
 	workflow    types.WorkflowState
 	mu          sync.Mutex
 }
 
-func NewShell(goos, configDir, pairingRoot string, hostService HostService) (*Shell, error) {
+func NewShell(goos, configDir, pairingRoot string, hostService HostService, clientDial connection.Dialer) (*Shell, error) {
 	var info ShellInfo
 	switch goos {
 	case "windows":
@@ -60,6 +62,7 @@ func NewShell(goos, configDir, pairingRoot string, hostService HostService) (*Sh
 		info:        info,
 		identity:    identity,
 		hostService: hostService,
+		clientDial:  clientDial,
 		fingerprint: pairing.KeyFingerprint(identity.PublicKey()),
 		profiles: config.ProfileStore{
 			Path:        filepath.Join(configDir, "Wormhole", role+".json"),
@@ -87,6 +90,7 @@ func (s *Shell) State() (ShellState, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
+	s.syncClientTunnel()
 	profile, err := s.profiles.Load()
 	if err != nil {
 		return ShellState{}, fmt.Errorf("load local profile: %w", err)
@@ -158,19 +162,6 @@ func (s *Shell) ForgetHost() (types.WorkflowState, error) {
 	return s.changeClient("forget the saved host on the client", s.client.ForgetHost)
 }
 
-func (s *Shell) ConnectDemo(fail bool) (types.WorkflowState, error) {
-	return s.changeClient("demo connection controls are available on the client", func(state *types.WorkflowState) error {
-		return connection.ConnectDemo(state, s.profiles, fail)
-	})
-}
-
-func (s *Shell) DisconnectDemo() (types.WorkflowState, error) {
-	return s.changeClient("demo connection controls are available on the client", func(state *types.WorkflowState) error {
-		connection.DisconnectDemo(state)
-		return nil
-	})
-}
-
 func (s *Shell) changeHost(change func(*types.WorkflowState) error) (types.WorkflowState, error) {
 	if s.host == nil {
 		return types.WorkflowState{}, errors.New("host pairing controls are available on the host")
@@ -189,6 +180,7 @@ func (s *Shell) changeWorkflow(change func(*types.WorkflowState) error) (types.W
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
+	s.syncClientTunnel()
 	next := s.workflow
 	if err := change(&next); err != nil {
 		return types.WorkflowState{}, err

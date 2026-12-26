@@ -237,7 +237,7 @@ func newPairingShell(t *testing.T, goos string) *desktop.Shell {
 
 func openPairingShell(t *testing.T, goos, dir string) *desktop.Shell {
 	t.Helper()
-	shell, err := desktop.NewShell(goos, dir, dir, nil)
+	shell, err := desktop.NewShell(goos, dir, dir, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

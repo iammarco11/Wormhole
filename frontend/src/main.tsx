@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { Shell, type ShellState } from "./services/bindings/github.com/iammarco11/Wormhole/desktop";
 import type { WorkflowState } from "./services/bindings/github.com/iammarco11/Wormhole/core/types";
@@ -18,9 +18,9 @@ function App() {
     );
   }, []);
 
-  function changeWorkflow(workflow: WorkflowState) {
+  const changeWorkflow = useCallback((workflow: WorkflowState) => {
     setState((current) => current && { ...current, workflow });
-  }
+  }, []);
 
   const status = state ? "ready" : loadError ? "error" : "loading";
   const statusText = {

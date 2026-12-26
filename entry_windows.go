@@ -6,5 +6,5 @@ import (
 )
 
 func newPlatformShell(configDir, pairingRoot string) (*desktop.Shell, error) {
-	return desktop.NewShell("windows", configDir, pairingRoot, service.Tunnel{})
+	return desktop.NewShell("windows", configDir, pairingRoot, service.Tunnel{}, nil)
 }

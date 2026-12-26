@@ -32,13 +32,20 @@ Install the official [WireGuard for Windows](https://www.wireguard.com/install/)
 
 The host listens on UDP 51820 for the local subnet. With both devices on the same LAN, put the Windows machine’s LAN address and port 51820 in the host profile. The tunnel addresses are `10.203.217.1` for the host and `10.203.217.2` for the client. This milestone enables the direct tunnel path; Internet forwarding and DNS are separate milestones.
 
-## Demo connection
+## macOS client tunnel
 
-After trusting a host key on macOS, select **Connect demo**, **Disconnect demo**, or **Simulate failure**. These controls simulate connection outcomes locally. Host approval stays on the host until a real tunnel can confirm it.
+Build and start the separate privileged helper as the macOS user who runs Wormhole:
 
-The invitation supplies the default endpoint. Save an **Endpoint override** in the local profile to use a different address for the next connection without changing the imported host. Clearing the override restores the invitation endpoint.
+```sh
+go build -o bin/wormhole-client-tunnel ./client/macos/cmd/wormhole-client-tunnel
+sudo ./bin/wormhole-client-tunnel
+```
 
-Run `go test ./...` after building the frontend to check platform roles, identity and peer persistence, WireGuard key exchange, and connection state.
+Keep that terminal open. Launch the desktop app as your normal user. After trusting the host key, select **Connect**. The app reports a connection once WireGuard has authenticated the host. Use **Disconnect** or close the app to release the tunnel. Press Ctrl-C in the helper terminal to stop the helper. The desktop connects to a per-user local socket and keeps the connection open while it owns the tunnel.
+
+The invitation supplies the default endpoint. Save an **Endpoint override** in the local profile to use a different address for the next connection without changing the trusted key. Clearing the override restores the invitation endpoint. Only traffic to the host tunnel address is routed through the tunnel in this milestone. Default routes and DNS are unchanged.
+
+Run `go test ./...` after building the frontend to check pairing, service orchestration, and a real WireGuard handshake and HTTP request between userspace peers.
 
 ## Repository layout
 
