@@ -1,56 +1,25 @@
-:root {
-  color-scheme: dark;
-  font-family: system-ui, sans-serif;
-  color: #f0f4fa;
-  background: #0f141c;
-  font-synthesis: none;
+@import "tailwindcss";
+
+@font-face {
+  font-family: "IBM Plex Mono";
+  src: url("/fonts/ibm-plex-mono-regular.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
 }
 
-body {
-  margin: 0;
+@font-face {
+  font-family: "Montserrat";
+  src: url("/fonts/montserrat-extrabold.woff2") format("woff2");
+  font-weight: 800;
+  font-style: normal;
+  font-display: swap;
 }
 
-.shell {
-  max-width: 32rem;
-  margin-inline: auto;
-  padding: clamp(1.5rem, 7vw, 3.5rem);
-}
-
-h1 {
-  margin: 0 0 1.25rem;
-  font-size: 1.125rem;
-  font-weight: 650;
-}
-
-.device {
-  border: 1px solid #344052;
-  border-radius: 1rem;
-  padding: clamp(1.25rem, 5vw, 2rem);
-  background: #19212e;
-}
-
-.device h2 {
-  margin: 0;
-  font-size: clamp(1.75rem, 6vw, 2.5rem);
-  letter-spacing: -0.04em;
-}
-
-.device p {
-  margin: 0.5rem 0 0;
-  color: #afbed0;
-}
-
-.device .status {
-  margin-top: 1.5rem;
-  padding-top: 1rem;
-  border-top: 1px solid #344052;
-  font-size: 0.875rem;
-}
-
-.status[data-state="ready"] {
-  color: #92e6c1;
-}
-
-.status[data-state="error"] {
-  color: #ffb4a9;
+@theme {
+  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+  --font-display: "Neue Galano", "Montserrat", system-ui, sans-serif;
+  --color-muted: #999999;
+  --color-signal: #79c0ff;
+  --color-warning: #ffd923;
 }

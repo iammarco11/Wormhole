@@ -31,7 +31,7 @@ func main() {
 		Height:           460,
 		MinWidth:         360,
 		MinHeight:        320,
-		BackgroundColour: application.NewRGB(15, 20, 28),
+		BackgroundColour: application.NewRGB(0, 0, 0),
 		URL:              "/",
 	})
 
