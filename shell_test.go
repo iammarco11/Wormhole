@@ -11,7 +11,7 @@ func TestShellInfo(t *testing.T) {
 		{goos: "darwin", want: ShellInfo{Role: "Client", Platform: "macOS"}},
 	} {
 		t.Run(tc.goos, func(t *testing.T) {
-			shell, err := newShell(tc.goos)
+			shell, err := newShell(tc.goos, t.TempDir())
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -23,7 +23,7 @@ func TestShellInfo(t *testing.T) {
 }
 
 func TestUnsupportedPlatform(t *testing.T) {
-	if _, err := newShell("linux"); err == nil {
+	if _, err := newShell("linux", t.TempDir()); err == nil {
 		t.Fatal("expected an error for an unsupported platform")
 	}
 }

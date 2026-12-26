@@ -3,6 +3,7 @@ package main
 import (
 	"embed"
 	"log"
+	"os"
 	"runtime"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
@@ -12,7 +13,11 @@ import (
 var frontend embed.FS
 
 func main() {
-	shell, err := newShell(runtime.GOOS)
+	configDir, err := os.UserConfigDir()
+	if err != nil {
+		log.Fatal(err)
+	}
+	shell, err := newShell(runtime.GOOS, configDir)
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -26,7 +31,7 @@ func main() {
 		Mac: application.MacOptions{ApplicationShouldTerminateAfterLastWindowClosed: true},
 	})
 	app.Window.NewWithOptions(application.WebviewWindowOptions{
-		Title:            "Wormhole " + shell.info.Role,
+		Title:            "Wormhole " + shell.Info().Role,
 		Width:            680,
 		Height:           460,
 		MinWidth:         360,
