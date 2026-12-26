@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { Shell } from "../services/bindings/github.com/iammarco11/Wormhole/core";
+import { Shell } from "../services/bindings/github.com/iammarco11/Wormhole/desktop";
 import { type DeviceProfile } from "../services/bindings/github.com/iammarco11/Wormhole/core/types";
 
 const inputClass =

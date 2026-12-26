@@ -12,60 +12,72 @@ import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wails
 
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
-import * as types$0 from "./types/models.js";
+import * as types$0 from "../core/types/models.js";
 
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
 import * as $models from "./models.js";
 
 export function ConnectDemo(fail: boolean): $CancellablePromise<types$0.WorkflowState> {
-    return $Call.ByName("github.com/iammarco11/Wormhole/core.Shell.ConnectDemo", fail);
+    return $Call.ByName("github.com/iammarco11/Wormhole/desktop.Shell.ConnectDemo", fail);
 }
 
 export function CreatePairingInvitation(): $CancellablePromise<string> {
-    return $Call.ByName("github.com/iammarco11/Wormhole/core.Shell.CreatePairingInvitation");
+    return $Call.ByName("github.com/iammarco11/Wormhole/desktop.Shell.CreatePairingInvitation");
 }
 
 export function DisconnectDemo(): $CancellablePromise<types$0.WorkflowState> {
-    return $Call.ByName("github.com/iammarco11/Wormhole/core.Shell.DisconnectDemo");
+    return $Call.ByName("github.com/iammarco11/Wormhole/desktop.Shell.DisconnectDemo");
 }
 
 export function ForgetHost(): $CancellablePromise<types$0.WorkflowState> {
-    return $Call.ByName("github.com/iammarco11/Wormhole/core.Shell.ForgetHost");
+    return $Call.ByName("github.com/iammarco11/Wormhole/desktop.Shell.ForgetHost");
+}
+
+export function HostTunnelStatus(): $CancellablePromise<string> {
+    return $Call.ByName("github.com/iammarco11/Wormhole/desktop.Shell.HostTunnelStatus");
 }
 
 export function ImportPairingInvitation(code: string): $CancellablePromise<types$0.WorkflowState> {
-    return $Call.ByName("github.com/iammarco11/Wormhole/core.Shell.ImportPairingInvitation", code);
+    return $Call.ByName("github.com/iammarco11/Wormhole/desktop.Shell.ImportPairingInvitation", code);
 }
 
 export function ImportPairingResponse(code: string): $CancellablePromise<types$0.WorkflowState> {
-    return $Call.ByName("github.com/iammarco11/Wormhole/core.Shell.ImportPairingResponse", code);
+    return $Call.ByName("github.com/iammarco11/Wormhole/desktop.Shell.ImportPairingResponse", code);
 }
 
 export function Info(): $CancellablePromise<$models.ShellInfo> {
-    return $Call.ByName("github.com/iammarco11/Wormhole/core.Shell.Info");
+    return $Call.ByName("github.com/iammarco11/Wormhole/desktop.Shell.Info");
 }
 
 export function ReviewHostKey(trust: boolean): $CancellablePromise<types$0.WorkflowState> {
-    return $Call.ByName("github.com/iammarco11/Wormhole/core.Shell.ReviewHostKey", trust);
+    return $Call.ByName("github.com/iammarco11/Wormhole/desktop.Shell.ReviewHostKey", trust);
 }
 
 export function ReviewPairingRequest(approve: boolean): $CancellablePromise<types$0.WorkflowState> {
-    return $Call.ByName("github.com/iammarco11/Wormhole/core.Shell.ReviewPairingRequest", approve);
+    return $Call.ByName("github.com/iammarco11/Wormhole/desktop.Shell.ReviewPairingRequest", approve);
 }
 
 export function RevokePeer(): $CancellablePromise<types$0.WorkflowState> {
-    return $Call.ByName("github.com/iammarco11/Wormhole/core.Shell.RevokePeer");
+    return $Call.ByName("github.com/iammarco11/Wormhole/desktop.Shell.RevokePeer");
 }
 
 export function SaveProfile(profile: types$0.DeviceProfile): $CancellablePromise<types$0.DeviceProfile> {
-    return $Call.ByName("github.com/iammarco11/Wormhole/core.Shell.SaveProfile", profile);
+    return $Call.ByName("github.com/iammarco11/Wormhole/desktop.Shell.SaveProfile", profile);
 }
 
 export function SetPairingOpen(enabled: boolean): $CancellablePromise<types$0.WorkflowState> {
-    return $Call.ByName("github.com/iammarco11/Wormhole/core.Shell.SetPairingOpen", enabled);
+    return $Call.ByName("github.com/iammarco11/Wormhole/desktop.Shell.SetPairingOpen", enabled);
+}
+
+export function StartHosting(): $CancellablePromise<string> {
+    return $Call.ByName("github.com/iammarco11/Wormhole/desktop.Shell.StartHosting");
 }
 
 export function State(): $CancellablePromise<$models.ShellState> {
-    return $Call.ByName("github.com/iammarco11/Wormhole/core.Shell.State");
+    return $Call.ByName("github.com/iammarco11/Wormhole/desktop.Shell.State");
+}
+
+export function StopHosting(): $CancellablePromise<string> {
+    return $Call.ByName("github.com/iammarco11/Wormhole/desktop.Shell.StopHosting");
 }

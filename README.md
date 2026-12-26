@@ -26,6 +26,12 @@ The app saves the profile under `~/Library/Application Support/Wormhole/client.j
 
 The private key stays in local pairing storage. On macOS the pairing directory and files use owner-only permissions. On Windows the pairing data is stored under `%LOCALAPPDATA%\Wormhole\pairing`, protected with Windows DPAPI and restricted to the current user and LocalSystem. The `wormhole-wg-v1` codes exchange public keys. The approved client and trusted host survive a restart. Open a fresh invitation to generate a new response after restarting.
 
+## Windows host tunnel
+
+Install the official [WireGuard for Windows](https://www.wireguard.com/install/) package and run Wormhole as administrator. Pair and approve a client, then select **Start hosting**. Wormhole registers an automatic WireGuard tunnel service with a machine-DPAPI-protected configuration. Hosting continues after the desktop window closes and resumes at boot. **Stop hosting** removes the service and its LAN UDP firewall rule. **Revoke client** stops hosting before deleting the approval.
+
+The host listens on UDP 51820 for the local subnet. With both devices on the same LAN, put the Windows machine’s LAN address and port 51820 in the host profile. The tunnel addresses are `10.203.217.1` for the host and `10.203.217.2` for the client. This milestone enables the direct tunnel path; Internet forwarding and DNS are separate milestones.
+
 ## Demo connection
 
 After trusting a host key on macOS, select **Connect demo**, **Disconnect demo**, or **Simulate failure**. These controls simulate connection outcomes locally. Host approval stays on the host until a real tunnel can confirm it.
@@ -37,7 +43,7 @@ Run `go test ./...` after building the frontend to check platform roles, identit
 ## Repository layout
 
 - `main.go` starts the Wails desktop app on both platforms and embeds the frontend.
-- `core/` connects Wails to the role workflows. `core/config/` manages local profiles and `core/types/` defines the shared workflow state.
+- `desktop/` exposes the role workflows to Wails. `core/` holds shared profiles, workflow types, and tunnel settings.
 - `pairing/` owns WireGuard identities, pairing codes, and saved peer authorization.
 - `host/windows/` runs the host pairing flow. `client/macos/` runs the client pairing flow and the demo connection.
 - `frontend/src/pages/` contains the host and client screens. Shared components and generated Wails bindings live under `frontend/src/components/` and `frontend/src/services/bindings/`.

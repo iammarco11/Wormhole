@@ -1,4 +1,4 @@
-package core
+package desktop
 
 import (
 	"errors"
@@ -32,13 +32,15 @@ type Shell struct {
 	info        ShellInfo
 	profiles    config.ProfileStore
 	fingerprint string
+	identity    *pairing.Identity
+	hostService HostService
 	host        *windows.Pairing
 	client      *macos.Pairing
 	workflow    types.WorkflowState
 	mu          sync.Mutex
 }
 
-func NewShell(goos, configDir, pairingRoot string) (*Shell, error) {
+func NewShell(goos, configDir, pairingRoot string, hostService HostService) (*Shell, error) {
 	var info ShellInfo
 	switch goos {
 	case "windows":
@@ -56,6 +58,8 @@ func NewShell(goos, configDir, pairingRoot string) (*Shell, error) {
 	}
 	shell := &Shell{
 		info:        info,
+		identity:    identity,
+		hostService: hostService,
 		fingerprint: pairing.KeyFingerprint(identity.PublicKey()),
 		profiles: config.ProfileStore{
 			Path:        filepath.Join(configDir, "Wormhole", role+".json"),
@@ -128,7 +132,14 @@ func (s *Shell) ReviewPairingRequest(approve bool) (types.WorkflowState, error) 
 }
 
 func (s *Shell) RevokePeer() (types.WorkflowState, error) {
-	return s.changeHost(s.host.RevokePeer)
+	return s.changeHost(func(state *types.WorkflowState) error {
+		if state.PeerApproval == types.PeerApproved && s.hostService != nil {
+			if err := s.hostService.Stop(); err != nil {
+				return fmt.Errorf("stop the tunnel before revoking the client: %w", err)
+			}
+		}
+		return s.host.RevokePeer(state)
+	})
 }
 
 func (s *Shell) ImportPairingInvitation(code string) (types.WorkflowState, error) {
