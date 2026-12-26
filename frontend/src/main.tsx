@@ -1,16 +1,15 @@
 import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { Shell, type ShellState, type WorkflowState } from "../bindings/github.com/iammarco11/Wormhole";
-import { ClientConnectionControls } from "./ClientConnectionControls";
-import { ClientPairingControls } from "./ClientPairingControls";
-import { HostControls } from "./HostControls";
-import { ProfileForm } from "./ProfileForm";
+import { Shell, type ShellState } from "./services/bindings/github.com/iammarco11/Wormhole/core";
+import type { WorkflowState } from "./services/bindings/github.com/iammarco11/Wormhole/core/types";
+import { ClientPage } from "./pages/client/ClientPage";
+import { HostControls } from "./pages/host/HostControls";
+import { ProfileForm } from "./components/ProfileForm";
 import "./style.css";
 
 function App() {
   const [state, setState] = useState<ShellState>();
   const [loadError, setLoadError] = useState("");
-  const [clientBusy, setClientBusy] = useState(false);
 
   useEffect(() => {
     Shell.State().then(setState, (error: unknown) =>
@@ -62,22 +61,11 @@ function App() {
               onChange={changeWorkflow}
             />
           ) : (
-            <>
-              <ClientConnectionControls
-                workflow={state.workflow}
-                endpointOverride={state.profile.endpoint}
-                busy={clientBusy}
-                onBusyChange={setClientBusy}
-                onChange={changeWorkflow}
-              />
-              <ClientPairingControls
-                pairing={state.workflow.client}
-                connected={state.workflow.connection === "connected"}
-                busy={clientBusy}
-                onBusyChange={setClientBusy}
-                onChange={changeWorkflow}
-              />
-            </>
+            <ClientPage
+              workflow={state.workflow}
+              endpointOverride={state.profile.endpoint}
+              onChange={changeWorkflow}
+            />
           )}
           <ProfileForm
             initialProfile={state.profile}

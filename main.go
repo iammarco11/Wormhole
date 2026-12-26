@@ -6,6 +6,8 @@ import (
 	"os"
 	"runtime"
 
+	"github.com/iammarco11/Wormhole/core"
+	"github.com/iammarco11/Wormhole/pairing"
 	"github.com/wailsapp/wails/v3/pkg/application"
 )
 
@@ -17,11 +19,11 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	pairingRoot, err := pairingConfigRoot(configDir)
+	pairingRoot, err := pairing.ConfigRoot(configDir)
 	if err != nil {
 		log.Fatal(err)
 	}
-	shell, err := newShell(runtime.GOOS, configDir, pairingRoot)
+	shell, err := core.NewShell(runtime.GOOS, configDir, pairingRoot)
 	if err != nil {
 		log.Fatal(err)
 	}

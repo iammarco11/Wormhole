@@ -34,11 +34,20 @@ The invitation supplies the default endpoint. Save an **Endpoint override** in t
 
 Run `go test ./...` after building the frontend to check platform roles, identity and peer persistence, WireGuard key exchange, and connection state.
 
+## Repository layout
+
+- `main.go` starts the Wails desktop app on both platforms and embeds the frontend.
+- `core/` connects Wails to the role workflows. `core/config/` manages local profiles and `core/types/` defines the shared workflow state.
+- `pairing/` owns WireGuard identities, pairing codes, and saved peer authorization.
+- `host/windows/` runs the host pairing flow. `client/macos/` runs the client pairing flow and the demo connection.
+- `frontend/src/pages/` contains the host and client screens. Shared components and generated Wails bindings live under `frontend/src/components/` and `frontend/src/services/bindings/`.
+- `tests/` exercises the full workflows across both roles. Package-level tests live with the code they cover.
+
 ## Regenerate the Go bindings
 
 Build the frontend once so its embedded assets exist. After changing a bound Go method or type, regenerate the checked-in TypeScript bindings and rebuild the frontend.
 
 ```sh
-go run github.com/wailsapp/wails/v3/cmd/wails3@v3.2.0 generate bindings -ts -i -noevents -names
+go run github.com/wailsapp/wails/v3/cmd/wails3@v3.2.0 generate bindings -ts -i -noevents -names -d frontend/src/services/bindings
 npm --prefix frontend run build
 ```
