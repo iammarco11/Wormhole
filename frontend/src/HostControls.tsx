@@ -69,7 +69,11 @@ export function HostControls({ workflow, endpoint, onChange }: HostControlsProps
             type="button"
             className={buttonClass}
             disabled={busy}
-            onClick={() => void run(() => Clipboard.SetText(invitation), "Demo invitation copied")}
+            onClick={() =>
+              void run(async () => {
+                await Clipboard.SetText(invitation);
+              }, "Demo invitation copied")
+            }
           >
             Copy invitation
           </button>
