@@ -1,4 +1,4 @@
-//go:build !windows
+//go:build !windows && !darwin
 
 package main
 
@@ -9,5 +9,5 @@ import (
 )
 
 func newPlatformShell(configDir, pairingRoot string) (*desktop.Shell, error) {
-	return desktop.NewShell(runtime.GOOS, configDir, pairingRoot, nil)
+	return desktop.NewShell(runtime.GOOS, configDir, pairingRoot, nil, nil)
 }

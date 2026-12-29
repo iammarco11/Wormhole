@@ -9,7 +9,7 @@ export interface ClientPairing {
     "review": HostKeyReview;
 }
 
-export interface DemoConnection {
+export interface ClientTunnel {
     "endpoint": string;
     "failure": string;
 }
@@ -35,5 +35,5 @@ export interface WorkflowState {
     "connection": string;
     "host": HostSession;
     "client": ClientPairing;
-    "demo": DemoConnection;
+    "tunnel": ClientTunnel;
 }

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Shell } from "../../services/bindings/github.com/iammarco11/Wormhole/desktop";
 import { type WorkflowState } from "../../services/bindings/github.com/iammarco11/Wormhole/core/types";
 
@@ -20,7 +20,22 @@ export function ClientConnectionControls({
   const connected = workflow.connection === "connected";
   const failed = workflow.connection === "failed";
   const endpoint = endpointOverride || workflow.client.endpoint;
-  const currentEndpoint = connected ? workflow.demo.endpoint : endpoint;
+  const currentEndpoint = connected ? workflow.tunnel.endpoint : endpoint;
+
+  useEffect(() => {
+    if (!connected || busy) return;
+    let active = true;
+    const timer = window.setInterval(() => {
+      void Shell.State().then(
+        (state) => { if (active) onChange(state.workflow); },
+        (error: unknown) => { if (active) setError(error instanceof Error ? error.message : "Could not read tunnel state."); },
+      );
+    }, 3000);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
+  }, [connected, busy, onChange]);
 
   async function run(action: () => Promise<WorkflowState>) {
     onBusyChange(true);
@@ -28,7 +43,7 @@ export function ClientConnectionControls({
     try {
       onChange(await action());
     } catch (error) {
-      setError(error instanceof Error ? error.message : "The demo connection action failed.");
+      setError(error instanceof Error ? error.message : "The tunnel action failed.");
     } finally {
       onBusyChange(false);
     }
@@ -36,12 +51,12 @@ export function ClientConnectionControls({
 
   return (
     <section className="mb-4 space-y-3 border-t border-white/25 pt-3" aria-labelledby="connection-heading">
-      <h2 id="connection-heading" className="text-sm">Demo connection</h2>
+      <h2 id="connection-heading" className="text-sm">WireGuard tunnel</h2>
       <dl className="flex flex-wrap gap-x-8 gap-y-2 text-xs">
         <div>
           <dt className="text-muted">Status</dt>
           <dd className={failed ? "mt-1 text-warning" : "mt-1"} role="status">
-            {connected ? "Connected (simulated)" : failed ? "Connection failed (simulated)" : "Disconnected"}
+            {busy ? "Updating tunnel…" : connected ? "Connected" : failed ? "Connection failed" : "Disconnected"}
           </dd>
         </div>
         <div>
@@ -56,26 +71,21 @@ export function ClientConnectionControls({
         )}
       </dl>
       {!workflow.client.hostName && (
-        <p className="text-xs text-muted">Import a host invitation and trust its key to start the demo.</p>
+        <p className="text-xs text-muted">Import a host invitation and trust its key to connect.</p>
       )}
       <div className="flex flex-wrap gap-2">
         {connected ? (
-          <button type="button" className={buttonClass} disabled={busy} onClick={() => void run(Shell.DisconnectDemo)}>
-            Disconnect demo
+          <button type="button" className={buttonClass} disabled={busy} onClick={() => void run(Shell.Disconnect)}>
+            Disconnect
           </button>
         ) : (
-          <>
-            <button type="button" className={buttonClass} disabled={busy || !workflow.client.hostName} onClick={() => void run(() => Shell.ConnectDemo(false))}>
-              Connect demo
-            </button>
-            <button type="button" className={buttonClass} disabled={busy || !workflow.client.hostName} onClick={() => void run(() => Shell.ConnectDemo(true))}>
-              Simulate failure
-            </button>
-          </>
+          <button type="button" className={buttonClass} disabled={busy || !workflow.client.hostName} onClick={() => void run(Shell.Connect)}>
+            {failed ? "Retry connection" : "Connect"}
+          </button>
         )}
       </div>
-      {(error || workflow.demo.failure) && (
-        <p className="text-xs text-warning" role="alert">{error || workflow.demo.failure}</p>
+      {(error || workflow.tunnel.failure) && (
+        <p className="text-xs text-warning" role="alert">{error || workflow.tunnel.failure}</p>
       )}
     </section>
   );

@@ -9,11 +9,11 @@ import (
 
 func TestProfilesPersistByRole(t *testing.T) {
 	dir := t.TempDir()
-	host, err := desktop.NewShell("windows", dir, dir, nil)
+	host, err := desktop.NewShell("windows", dir, dir, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	client, err := desktop.NewShell("darwin", dir, dir, nil)
+	client, err := desktop.NewShell("darwin", dir, dir, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -50,7 +50,7 @@ func TestProfilesPersistByRole(t *testing.T) {
 		{goos: "windows", want: hostProfile},
 		{goos: "darwin", want: clientProfile},
 	} {
-		reopened, err := desktop.NewShell(tc.goos, dir, dir, nil)
+		reopened, err := desktop.NewShell(tc.goos, dir, dir, nil, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -66,13 +66,13 @@ func TestProfilesPersistByRole(t *testing.T) {
 
 func TestWorkflowStateStartsFresh(t *testing.T) {
 	dir := t.TempDir()
-	client := openPairingShell(t, "darwin", dir)
+	client := newTestClient(t, dir, testDialer)
 	host := newPairingShell(t, "windows")
 	if _, err := host.SaveProfile(types.DeviceProfile{Name: "Home PC", Endpoint: "203.0.113.10:51820"}); err != nil {
 		t.Fatal(err)
 	}
 	pairClientForTest(t, host, client)
-	if _, err := client.ConnectDemo(false); err != nil {
+	if _, err := client.Connect(); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := client.SaveProfile(types.DeviceProfile{Name: "Laptop"}); err != nil {
@@ -84,7 +84,7 @@ func TestWorkflowStateStartsFresh(t *testing.T) {
 
 	reopened := openPairingShell(t, "darwin", dir)
 	state := shellState(t, reopened)
-	if state.Workflow.Connection != types.ConnectionDisconnected || state.Workflow.Demo != (types.DemoConnection{}) ||
+	if state.Workflow.Connection != types.ConnectionDisconnected || state.Workflow.Tunnel != (types.ClientTunnel{}) ||
 		state.Workflow.Hosting != types.HostingStopped || state.Workflow.PeerApproval != types.PeerTrusted {
 		t.Errorf("reopened workflow = %+v", state.Workflow)
 	}

@@ -15,7 +15,7 @@ const (
 	ConnectionFailed       = "failed"
 )
 
-type DemoConnection struct {
+type ClientTunnel struct {
 	Endpoint string `json:"endpoint"`
 	Failure  string `json:"failure"`
 }
@@ -26,12 +26,12 @@ type DeviceProfile struct {
 }
 
 type WorkflowState struct {
-	Hosting      string         `json:"hosting"`
-	PeerApproval string         `json:"peerApproval"`
-	Connection   string         `json:"connection"`
-	Host         HostSession    `json:"host"`
-	Client       ClientPairing  `json:"client"`
-	Demo         DemoConnection `json:"demo"`
+	Hosting      string        `json:"hosting"`
+	PeerApproval string        `json:"peerApproval"`
+	Connection   string        `json:"connection"`
+	Host         HostSession   `json:"host"`
+	Client       ClientPairing `json:"client"`
+	Tunnel       ClientTunnel  `json:"tunnel"`
 }
 
 type HostSession struct {

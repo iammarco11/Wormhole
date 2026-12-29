@@ -5,6 +5,7 @@ import (
 	"log"
 	"os"
 
+	"github.com/iammarco11/Wormhole/desktop"
 	"github.com/iammarco11/Wormhole/pairing"
 	"github.com/wailsapp/wails/v3/pkg/application"
 )
@@ -47,7 +48,11 @@ func main() {
 		URL:              "/",
 	})
 
-	if err := app.Run(); err != nil {
-		log.Fatal(err)
+	runErr := app.Run()
+	if err := desktop.CloseShell(shell); err != nil {
+		log.Print(err)
+	}
+	if runErr != nil {
+		log.Fatal(runErr)
 	}
 }

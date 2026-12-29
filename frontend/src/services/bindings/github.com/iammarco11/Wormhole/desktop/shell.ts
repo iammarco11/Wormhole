@@ -18,16 +18,16 @@ import * as types$0 from "../core/types/models.js";
 // @ts-ignore: Unused imports
 import * as $models from "./models.js";
 
-export function ConnectDemo(fail: boolean): $CancellablePromise<types$0.WorkflowState> {
-    return $Call.ByName("github.com/iammarco11/Wormhole/desktop.Shell.ConnectDemo", fail);
+export function Connect(): $CancellablePromise<types$0.WorkflowState> {
+    return $Call.ByName("github.com/iammarco11/Wormhole/desktop.Shell.Connect");
 }
 
 export function CreatePairingInvitation(): $CancellablePromise<string> {
     return $Call.ByName("github.com/iammarco11/Wormhole/desktop.Shell.CreatePairingInvitation");
 }
 
-export function DisconnectDemo(): $CancellablePromise<types$0.WorkflowState> {
-    return $Call.ByName("github.com/iammarco11/Wormhole/desktop.Shell.DisconnectDemo");
+export function Disconnect(): $CancellablePromise<types$0.WorkflowState> {
+    return $Call.ByName("github.com/iammarco11/Wormhole/desktop.Shell.Disconnect");
 }
 
 export function ForgetHost(): $CancellablePromise<types$0.WorkflowState> {

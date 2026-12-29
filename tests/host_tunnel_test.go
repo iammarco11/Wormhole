@@ -40,7 +40,7 @@ func (host *hostTunnel) Status() (string, error) {
 func TestHostTunnelUsesApprovedKeysAndStopsOnRevocation(t *testing.T) {
 	service := &hostTunnel{}
 	dir := t.TempDir()
-	host, err := desktop.NewShell("windows", dir, dir, service)
+	host, err := desktop.NewShell("windows", dir, dir, service, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

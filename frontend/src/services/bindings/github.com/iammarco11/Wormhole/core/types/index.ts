@@ -3,7 +3,7 @@
 
 export type {
     ClientPairing,
-    DemoConnection,
+    ClientTunnel,
     DeviceProfile,
     HostKeyReview,
     HostSession,
