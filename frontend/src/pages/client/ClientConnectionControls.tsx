@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Shell } from "../../services/bindings/github.com/iammarco11/Wormhole/core";
+import { Shell } from "../../services/bindings/github.com/iammarco11/Wormhole/desktop";
 import { type WorkflowState } from "../../services/bindings/github.com/iammarco11/Wormhole/core/types";
 
 const buttonClass =

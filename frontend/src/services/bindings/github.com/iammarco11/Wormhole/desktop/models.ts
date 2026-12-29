@@ -3,7 +3,7 @@
 
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
-import * as types$0 from "./types/models.js";
+import * as types$0 from "../core/types/models.js";
 
 export interface ShellInfo {
     "role": string;

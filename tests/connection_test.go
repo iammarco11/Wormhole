@@ -4,8 +4,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/iammarco11/Wormhole/core"
 	"github.com/iammarco11/Wormhole/core/types"
+	"github.com/iammarco11/Wormhole/desktop"
 )
 
 func TestDemoConnectionUsesEndpointOverrideWithoutRePairing(t *testing.T) {
@@ -107,7 +107,7 @@ func TestDemoConnectionRequiresClientInvitationAndEndpoint(t *testing.T) {
 	}
 }
 
-func importTestHost(t *testing.T, endpoint string) (*core.Shell, string) {
+func importTestHost(t *testing.T, endpoint string) (*desktop.Shell, string) {
 	t.Helper()
 	host := newPairingShell(t, "windows")
 	client := newPairingShell(t, "darwin")

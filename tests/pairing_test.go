@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/iammarco11/Wormhole/core"
 	"github.com/iammarco11/Wormhole/core/types"
+	"github.com/iammarco11/Wormhole/desktop"
 	"github.com/iammarco11/Wormhole/pairing"
 )
 
@@ -182,7 +182,7 @@ func TestPairingValidatesCodesAndRequiresExplicitTrust(t *testing.T) {
 	}
 }
 
-func pairClientForTest(t *testing.T, host, client *core.Shell) (string, types.WorkflowState) {
+func pairClientForTest(t *testing.T, host, client *desktop.Shell) (string, types.WorkflowState) {
 	t.Helper()
 	if _, err := host.SetPairingOpen(true); err != nil {
 		t.Fatal(err)
@@ -230,21 +230,21 @@ func checkPublicCode(t *testing.T, code, kind, keyField string, fields ...string
 	return payload[keyField]
 }
 
-func newPairingShell(t *testing.T, goos string) *core.Shell {
+func newPairingShell(t *testing.T, goos string) *desktop.Shell {
 	t.Helper()
 	return openPairingShell(t, goos, t.TempDir())
 }
 
-func openPairingShell(t *testing.T, goos, dir string) *core.Shell {
+func openPairingShell(t *testing.T, goos, dir string) *desktop.Shell {
 	t.Helper()
-	shell, err := core.NewShell(goos, dir, dir)
+	shell, err := desktop.NewShell(goos, dir, dir, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	return shell
 }
 
-func shellState(t *testing.T, shell *core.Shell) core.ShellState {
+func shellState(t *testing.T, shell *desktop.Shell) desktop.ShellState {
 	t.Helper()
 	state, err := shell.State()
 	if err != nil {

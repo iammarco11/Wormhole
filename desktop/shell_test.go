@@ -1,4 +1,4 @@
-package core
+package desktop
 
 import (
 	"bytes"
@@ -20,7 +20,7 @@ func TestShellInfo(t *testing.T) {
 		{goos: "darwin", want: ShellInfo{Role: "Client", Platform: "macOS"}},
 	} {
 		t.Run(tc.goos, func(t *testing.T) {
-			shell, err := NewShell(tc.goos, t.TempDir(), t.TempDir())
+			shell, err := NewShell(tc.goos, t.TempDir(), t.TempDir(), nil)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -32,7 +32,7 @@ func TestShellInfo(t *testing.T) {
 }
 
 func TestUnsupportedPlatform(t *testing.T) {
-	if _, err := NewShell("linux", t.TempDir(), t.TempDir()); err == nil {
+	if _, err := NewShell("linux", t.TempDir(), t.TempDir(), nil); err == nil {
 		t.Fatal("expected an error for an unsupported platform")
 	}
 }
@@ -44,7 +44,7 @@ func TestLocalIdentityNeverEntersShellState(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	shell, err := NewShell("darwin", dir, dir)
+	shell, err := NewShell("darwin", dir, dir, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

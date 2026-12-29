@@ -1,6 +1,11 @@
 package pairing
 
-import "fmt"
+import (
+	"errors"
+	"fmt"
+
+	"github.com/iammarco11/Wormhole/core/tunnel"
+)
 
 type Peer struct {
 	Name      string `json:"name"`
@@ -36,4 +41,20 @@ func (identity *Identity) SetPeer(peer *Peer) error {
 	}
 	identity.record = next
 	return nil
+}
+
+// TunnelKeys supplies the local identity and the explicitly approved or trusted peer.
+func (identity *Identity) TunnelKeys() (tunnel.Keys, error) {
+	if identity.record.Peer == nil {
+		return tunnel.Keys{}, errors.New("approve or trust a peer before starting a tunnel")
+	}
+	private, err := ParseKey(identity.record.PrivateKey)
+	if err != nil {
+		return tunnel.Keys{}, err
+	}
+	peer, err := ParseKey(identity.record.Peer.PublicKey)
+	if err != nil {
+		return tunnel.Keys{}, err
+	}
+	return tunnel.Keys{Private: private, Peer: peer}, nil
 }

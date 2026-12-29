@@ -3,17 +3,17 @@ package tests
 import (
 	"testing"
 
-	"github.com/iammarco11/Wormhole/core"
 	"github.com/iammarco11/Wormhole/core/types"
+	"github.com/iammarco11/Wormhole/desktop"
 )
 
 func TestProfilesPersistByRole(t *testing.T) {
 	dir := t.TempDir()
-	host, err := core.NewShell("windows", dir, dir)
+	host, err := desktop.NewShell("windows", dir, dir, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	client, err := core.NewShell("darwin", dir, dir)
+	client, err := desktop.NewShell("darwin", dir, dir, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -50,7 +50,7 @@ func TestProfilesPersistByRole(t *testing.T) {
 		{goos: "windows", want: hostProfile},
 		{goos: "darwin", want: clientProfile},
 	} {
-		reopened, err := core.NewShell(tc.goos, dir, dir)
+		reopened, err := desktop.NewShell(tc.goos, dir, dir, nil)
 		if err != nil {
 			t.Fatal(err)
 		}

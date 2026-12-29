@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { Shell, type ShellState } from "./services/bindings/github.com/iammarco11/Wormhole/core";
+import { Shell, type ShellState } from "./services/bindings/github.com/iammarco11/Wormhole/desktop";
 import type { WorkflowState } from "./services/bindings/github.com/iammarco11/Wormhole/core/types";
 import { ClientPage } from "./pages/client/ClientPage";
+import { HostTunnelControls } from "./pages/host/HostTunnelControls";
 import { HostControls } from "./pages/host/HostControls";
 import { ProfileForm } from "./components/ProfileForm";
 import "./style.css";
@@ -55,11 +56,14 @@ function App() {
             This device key fingerprint <code className="break-all text-white">{state.fingerprint}</code>
           </p>
           {state.info.role === "Host" ? (
-            <HostControls
-              workflow={state.workflow}
-              endpoint={state.profile.endpoint}
-              onChange={changeWorkflow}
-            />
+            <>
+              <HostTunnelControls approved={state.workflow.peerApproval === "approved"} />
+              <HostControls
+                workflow={state.workflow}
+                endpoint={state.profile.endpoint}
+                onChange={changeWorkflow}
+              />
+            </>
           ) : (
             <ClientPage
               workflow={state.workflow}

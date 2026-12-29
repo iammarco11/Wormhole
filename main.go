@@ -4,9 +4,7 @@ import (
 	"embed"
 	"log"
 	"os"
-	"runtime"
 
-	"github.com/iammarco11/Wormhole/core"
 	"github.com/iammarco11/Wormhole/pairing"
 	"github.com/wailsapp/wails/v3/pkg/application"
 )
@@ -23,7 +21,7 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	shell, err := core.NewShell(runtime.GOOS, configDir, pairingRoot)
+	shell, err := newPlatformShell(configDir, pairingRoot)
 	if err != nil {
 		log.Fatal(err)
 	}
