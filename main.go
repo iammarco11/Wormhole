@@ -6,6 +6,8 @@ import (
 	"os"
 	"runtime"
 
+	"github.com/iammarco11/Wormhole/core"
+	"github.com/iammarco11/Wormhole/pairing"
 	"github.com/wailsapp/wails/v3/pkg/application"
 )
 
@@ -17,7 +19,11 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	shell, err := newShell(runtime.GOOS, configDir)
+	pairingRoot, err := pairing.ConfigRoot(configDir)
+	if err != nil {
+		log.Fatal(err)
+	}
+	shell, err := core.NewShell(runtime.GOOS, configDir, pairingRoot)
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -29,6 +35,9 @@ func main() {
 			Handler: application.AssetFileServerFS(frontend),
 		},
 		Mac: application.MacOptions{ApplicationShouldTerminateAfterLastWindowClosed: true},
+		SingleInstance: &application.SingleInstanceOptions{
+			UniqueID: "com.iammarco11.wormhole." + shell.Info().Role,
+		},
 	})
 	app.Window.NewWithOptions(application.WebviewWindowOptions{
 		Title:            "Wormhole " + shell.Info().Role,
