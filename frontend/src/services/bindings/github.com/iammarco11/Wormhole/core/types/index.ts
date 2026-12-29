@@ -6,6 +6,7 @@ export type {
     ClientTunnel,
     DeviceProfile,
     HostKeyReview,
+    HostNetwork,
     HostSession,
     WorkflowState
 } from "./models.js";

@@ -14,6 +14,13 @@ import (
 var frontend embed.FS
 
 func main() {
+	if service, err := runPlatformService(); service {
+		if err != nil {
+			log.Fatal(err)
+		}
+		return
+	}
+
 	configDir, err := os.UserConfigDir()
 	if err != nil {
 		log.Fatal(err)

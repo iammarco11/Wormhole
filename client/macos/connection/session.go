@@ -35,6 +35,7 @@ type response struct {
 type session struct {
 	socket *net.UnixConn
 	done   chan struct{}
+	err    error // Read only after done is closed.
 }
 
 func socketPath(uid int) string {
@@ -51,7 +52,7 @@ func dial(path string, keys tunnel.Keys, endpoint netip.AddrPort) (Session, erro
 	if err != nil {
 		return nil, errors.New("the Wormhole tunnel helper is unavailable. Start it with administrator privileges")
 	}
-	if err := socket.SetDeadline(time.Now().Add(handshakeTimeout + 5*time.Second)); err != nil {
+	if err := socket.SetDeadline(time.Now().Add(handshakeTimeout + 30*time.Second)); err != nil {
 		socket.Close()
 		return nil, err
 	}
@@ -81,7 +82,12 @@ func dial(path string, keys tunnel.Keys, endpoint netip.AddrPort) (Session, erro
 	go func() {
 		defer close(active.done)
 		defer socket.Close()
-		_, _ = io.Copy(io.Discard, socket)
+		var ended response
+		if err := replies.Decode(&ended); err != nil {
+			active.err = errors.New("the tunnel helper did not confirm macOS cleanup")
+		} else if ended.Error != "" {
+			active.err = errors.New(ended.Error)
+		}
 	}()
 	return active, nil
 }
@@ -91,22 +97,28 @@ func (active *session) Done() <-chan struct{} {
 }
 
 func (active *session) Close() error {
-	if err := active.socket.CloseWrite(); err != nil {
-		select {
-		case <-active.done:
-			return nil
-		default:
-			return err
-		}
-	}
-
+	// The helper may already have closed the socket. Its final response is authoritative.
+	_ = active.socket.CloseWrite()
 	timer := time.NewTimer(5 * time.Second)
 	defer timer.Stop()
 	select {
 	case <-active.done:
-		return nil
+		return active.err
 	case <-timer.C:
 		active.socket.Close()
 		return errors.New("the tunnel helper did not confirm disconnect")
 	}
+}
+
+func Failure(active Session) string {
+	if active, ok := active.(*session); ok {
+		select {
+		case <-active.done:
+			if active.err != nil {
+				return active.err.Error()
+			}
+		default:
+		}
+	}
+	return "the tunnel helper disconnected"
 }

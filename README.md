@@ -26,33 +26,40 @@ The app saves the profile under `~/Library/Application Support/Wormhole/client.j
 
 The private key stays in local pairing storage. On macOS the pairing directory and files use owner-only permissions. On Windows the pairing data is stored under `%LOCALAPPDATA%\Wormhole\pairing`, protected with Windows DPAPI and restricted to the current user and LocalSystem. The `wormhole-wg-v1` codes exchange public keys. The approved client and trusted host survive a restart. Open a fresh invitation to generate a new response after restarting.
 
-## Windows host tunnel
+## Windows Internet gateway
 
-Install the official [WireGuard for Windows](https://www.wireguard.com/install/) package and run Wormhole as administrator. Pair and approve a client, then select **Start hosting**. Wormhole registers an automatic WireGuard tunnel service with a machine-DPAPI-protected configuration. Hosting continues after the desktop window closes and resumes at boot. **Stop hosting** removes the service and its LAN UDP firewall rule. **Revoke client** stops hosting before deleting the approval.
+Install the official [WireGuard for Windows](https://www.wireguard.com/install/) package and run Wormhole as administrator. Pair and approve a client, then select **Start hosting**. Wormhole registers the WireGuard tunnel and its gateway companion as Windows services. The companion starts after WireGuard and configures IPv4 forwarding, WinNAT, Windows packet filtering, and the inbound UDP rule. The services can start automatically at boot and continue when the GUI closes.
 
-The host listens on UDP 51820 for the local subnet. With both devices on the same LAN, put the Windows machine’s LAN address and port 51820 in the host profile. The tunnel addresses are `10.203.217.1` for the host and `10.203.217.2` for the client. This milestone enables the direct tunnel path; Internet forwarding and DNS are separate milestones.
+The gateway uses a dedicated WinNAT prefix and blocks traffic from the client to the host, private and link-local networks, and the host's directly connected IPv4 subnets. If WinNAT is unavailable, Windows Internet Connection Sharing is active, or another WinNAT network exists, setup fails with an error and leaves the existing configuration in place. **Stop hosting** retires the Wormhole services, forwarding, rules, and NAT. If a cleanup step fails, select **Retry cleanup**. **Revoke client** stops hosting before deleting approval.
 
-## macOS client tunnel
+### Connect from another network
 
-Build and start the separate privileged helper as the macOS user who runs Wormhole:
+The host listens on UDP 51820. On the same LAN, use the **LAN endpoint** shown in the host app. For a remote connection, the gateway tries PCP, NAT-PMP, and UPnP on its default router. It renews short UDP leases while hosting and attempts to release its lease on stop. It queries ipify over HTTPS for the public IPv4. You can enter the public IP manually if the lookup is unavailable.
+
+Use the **Public endpoint** shown by the host in its profile or the client's endpoint override. If automatic port mapping fails, forward external UDP 51820 to the Windows LAN endpoint at the router. If you choose a different external port, use that port in the public endpoint. A router WAN address behind upstream NAT or CGNAT may prevent inbound traffic. Check upstream forwarding or ask the ISP about public IPv4. Test the public endpoint from a different network and confirm a WireGuard handshake. A router mapping alone does not establish reachability.
+
+## macOS full tunnel
+
+Build the privileged helper with the SystemConfiguration framework and start it as the macOS user who runs Wormhole:
 
 ```sh
-go build -o bin/wormhole-client-tunnel ./client/macos/cmd/wormhole-client-tunnel
+CGO_ENABLED=1 go build -o bin/wormhole-client-tunnel ./client/macos/cmd/wormhole-client-tunnel
 sudo ./bin/wormhole-client-tunnel
 ```
 
-Keep that terminal open. Launch the desktop app as your normal user. After trusting the host key, select **Connect**. The app reports a connection once WireGuard has authenticated the host. Use **Disconnect** or close the app to release the tunnel. Press Ctrl-C in the helper terminal to stop the helper. The desktop connects to a per-user local socket and keeps the connection open while it owns the tunnel.
+Keep that terminal open. Launch the desktop app as your normal user. The invitation supplies the default endpoint. Save an **Endpoint override** to use a different address or port without changing the trusted host key.
 
-The invitation supplies the default endpoint. Save an **Endpoint override** in the local profile to use a different address for the next connection without changing the trusted key. Clearing the override restores the invitation endpoint. Only traffic to the host tunnel address is routed through the tunnel in this milestone. Default routes and DNS are unchanged.
+After **Connect**, the helper keeps the WireGuard endpoint on the existing network, routes IPv4 Internet traffic through the tunnel, sets temporary IPv4 DNS resolvers, and blocks off-tunnel traffic and non-loopback IPv6 with a macOS packet filter anchor. Connecting clears existing IPv6 packet filter states. The helper requires the standard macOS `com.apple/*` PF anchor and refuses to replace conflicting routes. **Connected** requires an authenticated handshake and a DNS response through the gateway. On disconnect, app exit, or repeated gateway health-check failure, Wormhole releases its temporary routes, DNS, and packet filter state. The app reports a failed or unconfirmed cleanup. Press Ctrl-C in the helper terminal to stop the helper.
 
-Run `go test ./...` after building the frontend to check pairing, service orchestration, and a real WireGuard handshake and HTTP request between userspace peers.
+Run `go test ./...` after building the frontend. The automated walkthrough checks a real WireGuard handshake and an HTTP request outside the tunnel subnet using userspace peers. Native verification requires a Windows host for service, forwarding, and firewall tests, and administrator access on macOS for route, DNS, and PF tests. Test a remote connection across two networks and compare the client's public IPv4 with the Windows host's.
 
 ## Repository layout
 
 - `main.go` starts the Wails desktop app on both platforms and embeds the frontend.
 - `desktop/` exposes the role workflows to Wails. `core/` holds shared profiles, workflow types, and tunnel settings.
 - `pairing/` owns WireGuard identities, pairing codes, and saved peer authorization.
-- `host/windows/` runs the host pairing flow. `client/macos/` runs the client pairing flow and the demo connection.
+- `host/windows/` holds the WireGuard service and IPv4 gateway. `client/macos/` holds pairing, the privileged tunnel helper, and routing policy.
+- `networking/` discovers the public address and manages UDP leases. `diagnostics/` turns routing and mapping results into connection guidance.
 - `frontend/src/pages/` contains the host and client screens. Shared components and generated Wails bindings live under `frontend/src/components/` and `frontend/src/services/bindings/`.
 - `tests/` exercises the full workflows across both roles. Package-level tests live with the code they cover.
 

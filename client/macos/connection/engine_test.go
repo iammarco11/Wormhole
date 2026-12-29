@@ -23,6 +23,7 @@ import (
 
 func TestHelperHandshakeAndTraffic(t *testing.T) {
 	const payload = "through WireGuard"
+	const outsideSubnet = "192.0.2.10:8080"
 	clientKey, err := wgtypes.GeneratePrivateKey()
 	if err != nil {
 		t.Fatal(err)
@@ -32,7 +33,7 @@ func TestHelperHandshakeAndTraffic(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	hostDevice, hostNet, err := netstack.CreateNetTUN([]netip.Addr{netip.MustParseAddr(tunnel.HostAddress)}, nil, tunnel.MTU)
+	hostDevice, hostNet, err := netstack.CreateNetTUN([]netip.Addr{netip.MustParseAddr(tunnel.HostAddress), netip.MustParseAddrPort(outsideSubnet).Addr()}, nil, tunnel.MTU)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -60,7 +61,7 @@ func TestHelperHandshakeAndTraffic(t *testing.T) {
 		t.Fatal("WireGuard did not bind an ephemeral UDP port")
 	}
 
-	httpListener, err := hostNet.ListenTCPAddrPort(netip.MustParseAddrPort(tunnel.HostAddress + ":8080"))
+	httpListener, err := hostNet.ListenTCPAddrPort(netip.MustParseAddrPort(outsideSubnet))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -90,15 +91,16 @@ func TestHelperHandshakeAndTraffic(t *testing.T) {
 	stopped := make(chan error, 1)
 	closedTunnel := make(chan struct{})
 	go func() {
-		stopped <- serve(ctx, listener, func(ctx context.Context, req request) (func(), error) {
+		stopped <- serve(ctx, listener, func(ctx context.Context, req request) (runningTunnel, error) {
 			closeEngine, err := startEngine(ctx, clientDevice, req)
 			if err != nil {
-				return nil, err
+				return runningTunnel{}, err
 			}
-			return func() {
+			return runningTunnel{close: func() error {
 				closeEngine()
 				close(closedTunnel)
-			}, nil
+				return nil
+			}}, nil
 		})
 	}()
 	defer func() {
@@ -116,7 +118,7 @@ func TestHelperHandshakeAndTraffic(t *testing.T) {
 	transport := &http.Transport{DialContext: clientNet.DialContext}
 	defer transport.CloseIdleConnections()
 	client := &http.Client{Transport: transport, Timeout: 5 * time.Second}
-	reply, err := client.Get("http://" + tunnel.HostAddress + ":8080")
+	reply, err := client.Get("http://" + outsideSubnet)
 	if err != nil {
 		t.Fatal(err)
 	}

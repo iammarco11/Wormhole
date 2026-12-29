@@ -16,7 +16,12 @@ import (
 	"golang.zx2c4.com/wireguard/tun"
 )
 
-type requestHandler func(context.Context, request) (func(), error)
+type runningTunnel struct {
+	close func() error
+	lost  <-chan error
+}
+
+type requestHandler func(context.Context, request) (runningTunnel, error)
 
 func startEngine(ctx context.Context, network tun.Device, req request) (func(), error) {
 	private, err := pairing.ParseKey(req.PrivateKey)
@@ -38,7 +43,7 @@ func startEngine(ctx context.Context, network tun.Device, req request) (func(), 
 	// The official engine owns the tunnel device and sockets after NewDevice.
 	engine := device.NewDevice(network, conn.NewDefaultBind(), device.NewLogger(device.LogLevelSilent, ""))
 	config := fmt.Sprintf("private_key=%s\nreplace_peers=true\npublic_key=%s\nendpoint=%s\nreplace_allowed_ips=true\nallowed_ip=%s\npersistent_keepalive_interval=5\n",
-		hex.EncodeToString(private[:]), hex.EncodeToString(peer[:]), endpoint, tunnel.HostPrefix)
+		hex.EncodeToString(private[:]), hex.EncodeToString(peer[:]), endpoint, "0.0.0.0/0")
 	if err := engine.IpcSet(config); err != nil {
 		engine.Close()
 		return nil, errors.New("could not configure the WireGuard peer")
@@ -72,7 +77,7 @@ func waitForHandshake(ctx context.Context, engine *device.Device) error {
 		}
 		select {
 		case <-ctx.Done():
-			return errors.New("no WireGuard handshake from the host. Check the endpoint and host approval")
+			return errors.New("no WireGuard handshake from the host. Check host approval, the endpoint, and the router UDP forward")
 		case <-ticker.C:
 		}
 	}

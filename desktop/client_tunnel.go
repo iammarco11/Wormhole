@@ -47,10 +47,13 @@ func (s *Shell) Connect() (types.WorkflowState, error) {
 func (s *Shell) Disconnect() (types.WorkflowState, error) {
 	return s.changeClient("the tunnel connection is available on the macOS client", func(state *types.WorkflowState) error {
 		if s.session != nil {
-			if err := s.session.Close(); err != nil {
-				return err
-			}
+			err := s.session.Close()
 			s.session = nil
+			if err != nil {
+				state.Connection = types.ConnectionFailed
+				state.Tunnel.Failure = err.Error()
+				return nil
+			}
 		}
 		state.Connection = types.ConnectionDisconnected
 		state.Tunnel = types.ClientTunnel{}
@@ -76,9 +79,9 @@ func (s *Shell) syncClientTunnel() {
 	}
 	select {
 	case <-s.session.Done():
-		s.session = nil
 		s.workflow.Connection = types.ConnectionFailed
-		s.workflow.Tunnel.Failure = "the tunnel helper disconnected"
+		s.workflow.Tunnel.Failure = connection.Failure(s.session)
+		s.session = nil
 	default:
 	}
 }

@@ -11,7 +11,7 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-const tunnelName = "WormholeV1"
+const tunnelName = tunnel.WindowsAdapter
 
 func servicePaths() (configPath, wireguardEXE string, err error) {
 	programFiles, err := windows.KnownFolderPath(windows.FOLDERID_ProgramFiles, 0)

@@ -157,8 +157,24 @@ func TestClientTunnelReportsHelperExit(t *testing.T) {
 	}
 }
 
+func TestClientTunnelReportsFailedCleanup(t *testing.T) {
+	cleanupErr := errors.New("could not release the packet filter")
+	active := &localSession{done: make(chan struct{}), closeErr: cleanupErr}
+	client, _ := importTestHost(t, "203.0.113.10:51820", func(tunnel.Keys, netip.AddrPort) (connection.Session, error) {
+		return active, nil
+	})
+	if _, err := client.Connect(); err != nil {
+		t.Fatal(err)
+	}
+	state, err := client.Disconnect()
+	if err != nil || state.Connection != types.ConnectionFailed || state.Tunnel.Failure != cleanupErr.Error() {
+		t.Fatalf("disconnect did not report the cleanup failure: %+v, %v", state, err)
+	}
+}
+
 type localSession struct {
-	done chan struct{}
+	done     chan struct{}
+	closeErr error
 }
 
 func (local *localSession) Done() <-chan struct{} {
@@ -167,7 +183,7 @@ func (local *localSession) Done() <-chan struct{} {
 
 func (local *localSession) Close() error {
 	close(local.done)
-	return nil
+	return local.closeErr
 }
 
 func testDialer(tunnel.Keys, netip.AddrPort) (connection.Session, error) {
