@@ -13,6 +13,9 @@ import (
 //go:embed all:frontend/dist
 var frontend embed.FS
 
+//go:embed installers/app-icon.png
+var appIcon []byte
+
 func main() {
 	if service, err := runPlatformService(); service {
 		if err != nil {
@@ -36,6 +39,7 @@ func main() {
 
 	app := application.New(application.Options{
 		Name:     "Wormhole",
+		Icon:     appIcon,
 		Services: []application.Service{application.NewService(shell)},
 		Assets: application.AssetOptions{
 			Handler: application.AssetFileServerFS(frontend),
