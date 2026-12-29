@@ -21,30 +21,16 @@ import (
 
 const natName = "Wormhole-V1-IPv4-Gateway"
 
-func EnsureNAT(ctx context.Context) error {
-	const prefix = tunnel.GatewayPrefix
-	script := `
-if ((Get-Service -Name SharedAccess -ErrorAction SilentlyContinue).Status -eq 'Running') {
-    throw 'Windows Internet Connection Sharing is running. Wormhole requires an independent WinNAT gateway.'
-}
-$existing = @(Get-NetNat)
-if (@($existing | Where-Object { $_.Name -ne '` + natName + `' -or $_.InternalIPInterfaceAddressPrefix -ne '` + prefix + `' }).Count) {
-    throw 'Another WinNAT network is configured. Wormhole cannot create a second gateway.'
-}
-if (!$existing.Count) {
-    New-NetNat -Name '` + natName + `' -InternalIPInterfaceAddressPrefix '` + prefix + `' | Out-Null
-}
-`
-	if _, err := powerShell(ctx, script); err != nil {
-		return fmt.Errorf("configure the Windows WinNAT gateway: %w", err)
-	}
-	return nil
-}
-
 func RemoveNAT(ctx context.Context) error {
 	script := `
 if (Get-Command Get-NetNat -ErrorAction SilentlyContinue) {
-    Get-NetNat | Where-Object { $_.Name -eq '` + natName + `' -and $_.InternalIPInterfaceAddressPrefix -eq '` + tunnel.GatewayPrefix + `' } |
+    try {
+        $networks = Get-NetNat -ErrorAction Stop
+    } catch {
+        if ($_.FullyQualifiedErrorId -like 'HRESULT 0x80041010,*') { return }
+        throw
+    }
+    $networks | Where-Object { $_.Name -eq '` + natName + `' -and $_.InternalIPInterfaceAddressPrefix -eq '` + tunnel.GatewayPrefix + `' } |
         Remove-NetNat -Confirm:$false
 }
 `
@@ -52,31 +38,13 @@ if (Get-Command Get-NetNat -ErrorAction SilentlyContinue) {
 	return err
 }
 
-func Forward(ctx context.Context, enabled bool) error {
-	mode := "Disabled"
-	if enabled {
-		mode = "Enabled"
-	}
-	script := `
-$ip = @(Get-NetIPAddress -AddressFamily IPv4 | Where-Object {
-    $_.InterfaceAlias -eq '` + tunnel.WindowsAdapter + `' -and $_.IPAddress -eq '` + tunnel.HostAddress + `'
-})
-if ($ip.Count -eq 1) {
-    Set-NetIPInterface -InterfaceIndex $ip[0].InterfaceIndex -AddressFamily IPv4 -PolicyStore ActiveStore -Forwarding ` + mode + `
-} elseif ($ip.Count -gt 1 -or '` + mode + `' -eq 'Enabled') {
-    throw 'The Wormhole WireGuard adapter is not ready.'
-}
-`
-	_, err := powerShell(ctx, script)
-	return err
-}
-
-func WireGuardFirewall(ctx context.Context, enabled bool) error {
+func WireGuardFirewall(ctx context.Context, executable string) error {
 	const name = "Wormhole-V1-WireGuard-UDP"
 	const oldName = "Wormhole-V1-WireGuard-LAN"
 	script := `Get-NetFirewallRule -ErrorAction Stop | Where-Object { $_.Name -eq '` + name + `' -or $_.Name -eq '` + oldName + `' } | Remove-NetFirewallRule; `
-	if enabled {
-		script += fmt.Sprintf("New-NetFirewallRule -Name '%s' -DisplayName 'Wormhole WireGuard UDP' -Direction Inbound -Action Allow -Protocol UDP -LocalPort %d -Profile Any | Out-Null", name, tunnel.ListenPort)
+	if executable != "" {
+		script += fmt.Sprintf("New-NetFirewallRule -Name '%s' -DisplayName 'Wormhole WireGuard UDP' -Direction Inbound -Action Allow -Program '%s' -Protocol UDP -LocalPort %d -Profile Any | Out-Null",
+			name, strings.ReplaceAll(executable, "'", "''"), tunnel.ListenPort)
 	}
 	_, err := powerShell(ctx, script)
 	return err
@@ -118,7 +86,7 @@ func powerShell(ctx context.Context, script string) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	source := utf16.Encode([]rune("$ErrorActionPreference = 'Stop'; [Console]::OutputEncoding = [System.Text.UTF8Encoding]::new(); " + script))
+	source := utf16.Encode([]rune("$ErrorActionPreference = 'Stop'; [Console]::OutputEncoding = [System.Text.UTF8Encoding]::new(); try { & { " + script + "\n} } catch { [Console]::Error.WriteLine($_.Exception.Message); exit 1 }"))
 	encoded := make([]byte, 0, len(source)*2)
 	for _, char := range source {
 		encoded = binary.LittleEndian.AppendUint16(encoded, char)
@@ -128,30 +96,13 @@ func powerShell(ctx context.Context, script string) ([]byte, error) {
 	command.SysProcAttr = &syscall.SysProcAttr{HideWindow: true}
 	output, err := command.Output()
 	if err != nil {
-		// PowerShell emits structured CLIXML on stderr for encoded commands.
 		var exit *exec.ExitError
 		if errors.As(err, &exit) {
-			if message := powerShellError(exit.Stderr); message != "" {
+			if message := strings.TrimSpace(string(exit.Stderr)); message != "" {
 				return nil, errors.New(message)
 			}
 		}
 		return nil, err
 	}
 	return output, nil
-}
-
-func powerShellError(stderr []byte) string {
-	for _, text := range []string{
-		"Windows Internet Connection Sharing is running. Wormhole requires an independent WinNAT gateway.",
-		"Another WinNAT network is configured. Wormhole cannot create a second gateway.",
-		"The Wormhole WireGuard adapter is not ready.",
-	} {
-		if strings.Contains(string(stderr), text) {
-			return text
-		}
-	}
-	if strings.Contains(string(stderr), "CommandNotFoundException") {
-		return "a required Windows networking command is unavailable on this system"
-	}
-	return ""
 }

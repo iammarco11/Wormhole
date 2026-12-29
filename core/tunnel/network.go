@@ -5,7 +5,6 @@ import "net/netip"
 const GatewayPrefix = "10.203.217.0/30"
 
 // NonInternetIPv4 is used both at the gateway and when evaluating a router's WAN address.
-// Keep these as prefixes so the Windows packet filter can enforce them before forwarding.
 func NonInternetIPv4() []netip.Prefix {
 	return []netip.Prefix{
 		netip.MustParsePrefix("0.0.0.0/8"),

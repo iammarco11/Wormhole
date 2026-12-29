@@ -5,10 +5,12 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net"
 	"net/netip"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/iammarco11/Wormhole/core/config"
@@ -27,7 +29,7 @@ const gatewayName = "WormholeV1Gateway"
 const GatewayFlag = "--wormhole-gateway-service"
 
 func gatewayPaths() (executable, status string, err error) {
-	conf, _, err := servicePaths()
+	conf, err := serviceConfigPath()
 	if err != nil {
 		return "", "", err
 	}
@@ -53,7 +55,7 @@ func (handler *gatewayHandler) Execute(_ []string, requests <-chan svc.ChangeReq
 	defer cancel()
 	status := svc.Status{State: svc.StartPending, WaitHint: 45000, CheckPoint: 1}
 	statuses <- status
-	ready := make(chan error, 1)
+	ready := make(chan struct{}, 1)
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
@@ -70,11 +72,7 @@ func (handler *gatewayHandler) Execute(_ []string, requests <-chan svc.ChangeReq
 	}
 	for {
 		select {
-		case err := <-ready:
-			if err != nil {
-				<-done
-				return true, 1
-			}
+		case <-ready:
 			status = svc.Status{State: svc.Running, Accepts: svc.AcceptStop | svc.AcceptShutdown}
 			statuses <- status
 		case <-done:
@@ -93,36 +91,36 @@ func (handler *gatewayHandler) Execute(_ []string, requests <-chan svc.ChangeReq
 	}
 }
 
-func (handler *gatewayHandler) run(ctx context.Context, ready chan<- error) error {
-	handler.publish(types.HostNetwork{Detail: "Starting Windows forwarding and isolation…"})
-	prepare := func() error {
-		if err := gateway.InstallIsolation(); err != nil {
-			return err
-		}
-		if err := gateway.EnsureNAT(ctx); err != nil {
-			return err
-		}
-		if err := gateway.Forward(ctx, true); err != nil {
-			return fmt.Errorf("enable forwarding on the WireGuard adapter: %w", err)
-		}
-		return gateway.WireGuardFirewall(ctx, true)
-	}
-	defer func() {
-		// Leave the persistent isolation rules installed until the WireGuard service stops.
-		_ = gateway.Forward(context.Background(), false)
-		_ = gateway.WireGuardFirewall(context.Background(), false)
-	}()
-
-	if err := prepare(); err != nil {
-		ready <- err
+func (handler *gatewayHandler) run(ctx context.Context, ready chan<- struct{}) error {
+	var route atomic.Pointer[gateway.Egress]
+	path, err := serviceConfigPath()
+	if err != nil {
 		return err
 	}
-	handler.publish(types.HostNetwork{Detail: "Checking the Internet uplink and router port mapping…"})
-	ready <- nil
-	return handler.watchUplink(ctx)
+	keys, err := loadTunnelConfig(path)
+	if err != nil {
+		return fmt.Errorf("read protected gateway configuration: %w", err)
+	}
+	engine, err := gateway.Start(ctx, keys, tunnel.ListenPort, func(ctx context.Context, network string, dst netip.AddrPort) (net.Conn, error) {
+		return route.Load().Dial(ctx, network, dst)
+	})
+	if err != nil {
+		return err
+	}
+	defer engine.Close()
+
+	executable, _, err := gatewayPaths()
+	if err != nil {
+		return err
+	}
+	if err := gateway.WireGuardFirewall(ctx, executable); err != nil {
+		return fmt.Errorf("open the Wormhole firewall port: %w", err)
+	}
+	ready <- struct{}{}
+	return handler.watchUplink(ctx, &route)
 }
 
-func (handler *gatewayHandler) watchUplink(ctx context.Context) error {
+func (handler *gatewayHandler) watchUplink(ctx context.Context, route *atomic.Pointer[gateway.Egress]) error {
 	var current gateway.Uplink
 	var lease *portmapping.Lease
 	var renewAt time.Time
@@ -138,22 +136,16 @@ func (handler *gatewayHandler) watchUplink(ctx context.Context) error {
 	}
 	defer closeLease()
 	for ctx.Err() == nil {
-		status, err := (Tunnel{}).tunnelStatus()
-		if err != nil || status != "running" {
-			return errors.New("the WireGuard service is no longer running. The gateway stopped")
-		}
 		uplink, err := gateway.FindUplink(ctx)
 		if err != nil {
 			uplink = gateway.Uplink{}
 		}
 		now := time.Now()
 		if current != uplink {
+			route.Store(nil)
 			closeLease()
 			current, latestLookup, renewAt = uplink, time.Time{}, time.Time{}
 			public = netip.Addr{}
-			if err := gateway.InstallIsolation(); err != nil {
-				return err
-			}
 		}
 		if uplink.Local.IsValid() && now.Sub(latestLookup) >= time.Minute {
 			public, _ = discovery.PublicIPv4(ctx, uplink.Local)
@@ -179,6 +171,7 @@ func (handler *gatewayHandler) watchUplink(ctx context.Context) error {
 		if lease != nil {
 			mapping, external = lease.Protocol, lease.External
 		}
+		route.Store(&gateway.Egress{Local: uplink.Local, Router: uplink.Router, Public: public, Mapped: external.Addr()})
 		handler.publish(diagnostics.Endpoint(uplink.Local, uplink.Router, public, mapping, external))
 
 		timer := time.NewTimer(5 * time.Second)
@@ -251,7 +244,7 @@ func installGateway() error {
 	service, err := manager.CreateService(gatewayName, executable, mgr.Config{
 		ServiceType: windows.SERVICE_WIN32_OWN_PROCESS, StartType: mgr.StartAutomatic,
 		ErrorControl: mgr.ErrorNormal, DisplayName: "Wormhole IPv4 Gateway",
-		Dependencies: []string{serviceName, "BFE"},
+		Dependencies: []string{"BFE"},
 	}, GatewayFlag)
 	if err != nil {
 		return err
