@@ -7,6 +7,11 @@ export interface ClientPairing {
     "response": string;
 }
 
+export interface DemoConnection {
+    "endpoint": string;
+    "failure": string;
+}
+
 export interface DeviceProfile {
     "name": string;
     "endpoint": string;
@@ -33,4 +38,5 @@ export interface WorkflowState {
     "connection": string;
     "host": HostSession;
     "client": ClientPairing;
+    "demo": DemoConnection;
 }

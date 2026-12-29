@@ -8,6 +8,7 @@ export {
 
 export type {
     ClientPairing,
+    DemoConnection,
     DeviceProfile,
     HostSession,
     ShellInfo,

@@ -9,8 +9,16 @@ import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wails
 // @ts-ignore: Unused imports
 import * as $models from "./models.js";
 
+export function ConnectDemo(fail: boolean): $CancellablePromise<$models.WorkflowState> {
+    return $Call.ByName("main.Shell.ConnectDemo", fail);
+}
+
 export function CreateDemoInvitation(): $CancellablePromise<string> {
     return $Call.ByName("main.Shell.CreateDemoInvitation");
+}
+
+export function DisconnectDemo(): $CancellablePromise<$models.WorkflowState> {
+    return $Call.ByName("main.Shell.DisconnectDemo");
 }
 
 export function ImportDemoInvitation(code: string): $CancellablePromise<$models.WorkflowState> {

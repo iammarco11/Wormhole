@@ -1,0 +1,81 @@
+import { useState } from "react";
+import { Shell, type WorkflowState } from "../bindings/github.com/iammarco11/Wormhole";
+
+const buttonClass =
+  "rounded-sm border border-white/40 px-3 py-2 text-xs hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-warning disabled:opacity-60";
+
+type ClientConnectionProps = {
+  workflow: WorkflowState;
+  endpointOverride: string;
+  busy: boolean;
+  onBusyChange: (busy: boolean) => void;
+  onChange: (workflow: WorkflowState) => void;
+};
+
+export function ClientConnectionControls({
+  workflow, endpointOverride, busy, onBusyChange, onChange,
+}: ClientConnectionProps) {
+  const [error, setError] = useState("");
+  const connected = workflow.connection === "connected";
+  const failed = workflow.connection === "failed";
+  const endpoint = endpointOverride || workflow.client.endpoint;
+  const currentEndpoint = connected ? workflow.demo.endpoint : endpoint;
+
+  async function run(action: () => Promise<WorkflowState>) {
+    onBusyChange(true);
+    setError("");
+    try {
+      onChange(await action());
+    } catch (error) {
+      setError(error instanceof Error ? error.message : "The demo connection action failed.");
+    } finally {
+      onBusyChange(false);
+    }
+  }
+
+  return (
+    <section className="mb-4 space-y-3 border-t border-white/25 pt-3" aria-labelledby="connection-heading">
+      <h2 id="connection-heading" className="text-sm">Demo connection</h2>
+      <dl className="flex flex-wrap gap-x-8 gap-y-2 text-xs">
+        <div>
+          <dt className="text-muted">Status</dt>
+          <dd className={failed ? "mt-1 text-warning" : "mt-1"} role="status">
+            {connected ? "Connected (simulated)" : failed ? "Connection failed (simulated)" : "Disconnected"}
+          </dd>
+        </div>
+        <div>
+          <dt className="text-muted">{connected ? "Connected endpoint" : "Endpoint"}</dt>
+          <dd className="mt-1">{currentEndpoint || "Not set"}</dd>
+        </div>
+        {connected && endpoint !== currentEndpoint && (
+          <div>
+            <dt className="text-muted">Next endpoint</dt>
+            <dd className="mt-1">{endpoint || "Not set"}</dd>
+          </div>
+        )}
+      </dl>
+      {!workflow.client.hostName && (
+        <p className="text-xs text-muted">Import a host invitation to start the demo.</p>
+      )}
+      <div className="flex flex-wrap gap-2">
+        {connected ? (
+          <button type="button" className={buttonClass} disabled={busy} onClick={() => void run(Shell.DisconnectDemo)}>
+            Disconnect demo
+          </button>
+        ) : (
+          <>
+            <button type="button" className={buttonClass} disabled={busy || !workflow.client.hostName} onClick={() => void run(() => Shell.ConnectDemo(false))}>
+              Connect demo
+            </button>
+            <button type="button" className={buttonClass} disabled={busy || !workflow.client.hostName} onClick={() => void run(() => Shell.ConnectDemo(true))}>
+              Simulate failure
+            </button>
+          </>
+        )}
+      </div>
+      {(error || workflow.demo.failure) && (
+        <p className="text-xs text-warning" role="alert">{error || workflow.demo.failure}</p>
+      )}
+    </section>
+  );
+}

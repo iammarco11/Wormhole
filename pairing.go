@@ -65,6 +65,9 @@ func (s *Shell) ImportDemoInvitation(code string) (WorkflowState, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
+	if s.workflow.Connection == connectionConnected {
+		return WorkflowState{}, errors.New("disconnect the demo connection before importing another host")
+	}
 	profile, err := s.loadProfile()
 	if err != nil {
 		return WorkflowState{}, fmt.Errorf("load local profile: %w", err)
@@ -78,6 +81,8 @@ func (s *Shell) ImportDemoInvitation(code string) (WorkflowState, error) {
 	}
 	s.workflow.Client = ClientPairing{HostName: host.Name, Endpoint: host.Endpoint, Response: response}
 	s.workflow.PeerApproval = peerPending
+	s.workflow.Connection = connectionDisconnected
+	s.workflow.Demo = DemoConnection{}
 	return s.workflow, nil
 }
 

@@ -26,6 +26,12 @@ The app saves the profile under `~/Library/Application Support/Wormhole/client.j
 
 **Simulate request** creates a local request for testing the host on one machine. Demo codes are for manual exchange, and pairing state resets when the app exits.
 
+## Demo connection
+
+After importing a host invitation on macOS, select **Connect demo**, **Disconnect demo**, or **Simulate failure**. These controls simulate the outcome locally. Host approval stays on the host until a real tunnel can confirm it.
+
+The invitation supplies the default endpoint. Save an **Endpoint override** in the local profile to use a different address for the next connection without changing the imported host. Clearing the override restores the invitation endpoint.
+
 Run `go test ./...` after building the frontend to check platform roles, workflow startup, profile persistence, and demo host controls.
 
 ## Regenerate the Go bindings
