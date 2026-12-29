@@ -14,8 +14,8 @@ const (
 )
 
 type HostSession struct {
-	Invitation string `json:"invitation"`
-	PeerName   string `json:"peerName"`
+	PeerName     string `json:"peerName"`
+	invitationID string
 }
 
 func (s *Shell) SetDemoHosting(enabled bool) (WorkflowState, error) {
@@ -23,13 +23,13 @@ func (s *Shell) SetDemoHosting(enabled bool) (WorkflowState, error) {
 		if enabled {
 			if state.Hosting == hostingStopped {
 				state.Hosting = hostingActive
-				state.Host.Invitation = "wormhole-demo-v1:" + rand.Text()
+				state.Host.invitationID = rand.Text()
 			}
 			return nil
 		}
 
 		state.Hosting = hostingStopped
-		state.Host.Invitation = ""
+		state.Host.invitationID = ""
 		if state.PeerApproval == peerPending {
 			state.PeerApproval = peerUnpaired
 			state.Host.PeerName = ""
@@ -40,17 +40,21 @@ func (s *Shell) SetDemoHosting(enabled bool) (WorkflowState, error) {
 
 func (s *Shell) RequestDemoPairing() (WorkflowState, error) {
 	return s.changeHost(func(state *WorkflowState) error {
-		if state.Hosting != hostingActive {
-			return errors.New("start demo hosting before simulating a request")
-		}
-		if state.PeerApproval != peerUnpaired {
-			return errors.New("resolve the existing request or revoke the approved client first")
-		}
-
-		state.PeerApproval = peerPending
-		state.Host.PeerName = "Demo Mac"
-		return nil
+		return queuePairingRequest(state, "Demo Mac")
 	})
+}
+
+func queuePairingRequest(state *WorkflowState, clientName string) error {
+	if state.Hosting != hostingActive {
+		return errors.New("start demo hosting before accepting a pairing request")
+	}
+	if state.PeerApproval != peerUnpaired {
+		return errors.New("resolve the existing request or revoke the approved client first")
+	}
+
+	state.PeerApproval = peerPending
+	state.Host.PeerName = clientName
+	return nil
 }
 
 func (s *Shell) ReviewDemoRequest(approve bool) (WorkflowState, error) {

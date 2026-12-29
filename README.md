@@ -18,7 +18,13 @@ The window displays its platform, role, and current workflow status. Use **Local
 
 The app saves the profile under `~/Library/Application Support/Wormhole/client.json` on macOS and `%APPDATA%\Wormhole\host.json` on Windows. Workflow status starts fresh each time the app opens.
 
-On Windows, use **Start demo** to generate a demo invitation and **Copy invitation** to put it on the clipboard. **Simulate request** creates a local request from Demo Mac. Approve or decline it, then use **Revoke client** to clear an approval. The demo session and invitations reset when the app exits.
+## Demo pairing
+
+1. On Windows, start demo hosting and select **Copy invitation**. The invitation contains the saved host name and optional endpoint.
+2. On macOS, paste it into **Host invitation**, select **Import invitation**, then **Copy response**.
+3. On Windows, paste the response into **Pairing response** and select **Review response**. Approve or decline the request, or revoke the approved client later.
+
+**Simulate request** creates a local request for testing the host on one machine. Demo codes are for manual exchange, and pairing state resets when the app exits.
 
 Run `go test ./...` after building the frontend to check platform roles, workflow startup, profile persistence, and demo host controls.
 

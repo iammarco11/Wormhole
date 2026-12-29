@@ -22,10 +22,10 @@ func TestDemoHostLifecycle(t *testing.T) {
 		t.Fatal("stopped host accepted a request")
 	}
 	started := check(host.SetDemoHosting(true))
-	if started.Hosting != hostingActive || !strings.HasPrefix(started.Host.Invitation, "wormhole-demo-v1:") {
+	if started.Hosting != hostingActive || started.Host.invitationID == "" {
 		t.Fatalf("start did not issue an invitation: %+v", started)
 	}
-	if again := check(host.SetDemoHosting(true)); again.Host.Invitation != started.Host.Invitation {
+	if again := check(host.SetDemoHosting(true)); again.Host.invitationID != started.Host.invitationID {
 		t.Fatal("starting an active session replaced its invitation")
 	}
 
@@ -45,7 +45,7 @@ func TestDemoHostLifecycle(t *testing.T) {
 	}
 
 	stopped := check(host.SetDemoHosting(false))
-	if stopped.Hosting != hostingStopped || stopped.Host.Invitation != "" || stopped.PeerApproval != peerApproved {
+	if stopped.Hosting != hostingStopped || stopped.Host.invitationID != "" || stopped.PeerApproval != peerApproved {
 		t.Fatalf("stopping did not clear the invitation or preserve the approval: %+v", stopped)
 	}
 	revoked := check(host.RevokeDemoPeer())
@@ -53,7 +53,7 @@ func TestDemoHostLifecycle(t *testing.T) {
 		t.Fatalf("revoking did not clear the approval: %+v", revoked)
 	}
 	restarted := check(host.SetDemoHosting(true))
-	if restarted.Host.Invitation == "" || restarted.Host.Invitation == started.Host.Invitation {
+	if restarted.Host.invitationID == "" || restarted.Host.invitationID == started.Host.invitationID {
 		t.Fatal("a new hosting session did not get a new invitation")
 	}
 
