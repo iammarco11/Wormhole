@@ -14,7 +14,11 @@ npm --prefix frontend run build
 go run .
 ```
 
-The window should display its platform, its role, and **Go backend responding**. Run `go test ./...` after building the frontend to check the platform-to-role mapping.
+The window displays its platform, role, and current workflow status. Use **Local profile** to save a device name and an optional IPv4 endpoint such as `203.0.113.10:51820`.
+
+The app saves the profile under `~/Library/Application Support/Wormhole/client.json` on macOS and `%APPDATA%\Wormhole\host.json` on Windows. Workflow status starts fresh each time the app opens.
+
+Run `go test ./...` after building the frontend to check platform roles, workflow startup, and profile persistence.
 
 ## Regenerate the Go bindings
 

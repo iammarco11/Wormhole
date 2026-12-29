@@ -7,5 +7,8 @@ export {
 };
 
 export type {
-    ShellInfo
+    DeviceProfile,
+    ShellInfo,
+    ShellState,
+    WorkflowState
 } from "./models.js";

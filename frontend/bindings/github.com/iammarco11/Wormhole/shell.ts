@@ -12,3 +12,11 @@ import * as $models from "./models.js";
 export function Info(): $CancellablePromise<$models.ShellInfo> {
     return $Call.ByName("main.Shell.Info");
 }
+
+export function SaveProfile(profile: $models.DeviceProfile): $CancellablePromise<$models.DeviceProfile> {
+    return $Call.ByName("main.Shell.SaveProfile", profile);
+}
+
+export function State(): $CancellablePromise<$models.ShellState> {
+    return $Call.ByName("main.Shell.State");
+}
