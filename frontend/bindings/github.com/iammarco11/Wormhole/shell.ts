@@ -13,8 +13,24 @@ export function Info(): $CancellablePromise<$models.ShellInfo> {
     return $Call.ByName("main.Shell.Info");
 }
 
+export function RequestDemoPairing(): $CancellablePromise<$models.WorkflowState> {
+    return $Call.ByName("main.Shell.RequestDemoPairing");
+}
+
+export function ReviewDemoRequest(approve: boolean): $CancellablePromise<$models.WorkflowState> {
+    return $Call.ByName("main.Shell.ReviewDemoRequest", approve);
+}
+
+export function RevokeDemoPeer(): $CancellablePromise<$models.WorkflowState> {
+    return $Call.ByName("main.Shell.RevokeDemoPeer");
+}
+
 export function SaveProfile(profile: $models.DeviceProfile): $CancellablePromise<$models.DeviceProfile> {
     return $Call.ByName("main.Shell.SaveProfile", profile);
+}
+
+export function SetDemoHosting(enabled: boolean): $CancellablePromise<$models.WorkflowState> {
+    return $Call.ByName("main.Shell.SetDemoHosting", enabled);
 }
 
 export function State(): $CancellablePromise<$models.ShellState> {

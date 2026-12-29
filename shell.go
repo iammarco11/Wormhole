@@ -12,9 +12,10 @@ type ShellInfo struct {
 }
 
 type WorkflowState struct {
-	Hosting      string `json:"hosting"`
-	PeerApproval string `json:"peerApproval"`
-	Connection   string `json:"connection"`
+	Hosting      string      `json:"hosting"`
+	PeerApproval string      `json:"peerApproval"`
+	Connection   string      `json:"connection"`
+	Host         HostSession `json:"host"`
 }
 
 type ShellState struct {
@@ -48,8 +49,8 @@ func newShell(goos, configDir string) (*Shell, error) {
 		info:        info,
 		profilePath: filepath.Join(configDir, "Wormhole", profileFile),
 		workflow: WorkflowState{
-			Hosting:      "stopped",
-			PeerApproval: "unpaired",
+			Hosting:      hostingStopped,
+			PeerApproval: peerUnpaired,
 			Connection:   "disconnected",
 		},
 	}, nil

@@ -8,6 +8,7 @@ export {
 
 export type {
     DeviceProfile,
+    HostSession,
     ShellInfo,
     ShellState,
     WorkflowState

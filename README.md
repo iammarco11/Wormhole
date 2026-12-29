@@ -18,7 +18,9 @@ The window displays its platform, role, and current workflow status. Use **Local
 
 The app saves the profile under `~/Library/Application Support/Wormhole/client.json` on macOS and `%APPDATA%\Wormhole\host.json` on Windows. Workflow status starts fresh each time the app opens.
 
-Run `go test ./...` after building the frontend to check platform roles, workflow startup, and profile persistence.
+On Windows, use **Start demo** to generate a demo invitation and **Copy invitation** to put it on the clipboard. **Simulate request** creates a local request from Demo Mac. Approve or decline it, then use **Revoke client** to clear an approval. The demo session and invitations reset when the app exits.
+
+Run `go test ./...` after building the frontend to check platform roles, workflow startup, profile persistence, and demo host controls.
 
 ## Regenerate the Go bindings
 
