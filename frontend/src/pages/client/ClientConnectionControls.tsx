@@ -18,24 +18,36 @@ export function ClientConnectionControls({
 }: ClientConnectionProps) {
   const [error, setError] = useState("");
   const connected = workflow.connection === "connected";
+  const reconnecting = workflow.connection === "reconnecting";
+  const connecting = workflow.connection === "connecting" || reconnecting;
+  const disconnecting = workflow.connection === "disconnecting";
+  const active = connected || connecting || disconnecting;
   const failed = workflow.connection === "failed";
   const endpoint = endpointOverride || workflow.client.endpoint;
-  const currentEndpoint = connected ? workflow.tunnel.endpoint : endpoint;
+  const currentEndpoint = active ? workflow.tunnel.endpoint : endpoint;
+  const retrySeconds = Math.max(0, Math.ceil((workflow.tunnel.retryAt - Date.now()) / 1000));
+  const retryLabel = `Retry ${workflow.tunnel.retryAttempt} of ${workflow.tunnel.retryLimit}`;
+  const status = disconnecting ? "Disconnecting…"
+    : reconnecting ? (retrySeconds ? `${retryLabel} in ${retrySeconds}s` : `${retryLabel} in progress…`)
+    : connecting ? "Connecting…"
+    : connected ? "Connected"
+    : failed ? "Connection failed"
+    : "Disconnected";
 
   useEffect(() => {
-    if (!connected || busy) return;
-    let active = true;
+    if (!active || busy) return;
+    let polling = true;
     const timer = window.setInterval(() => {
       void Shell.State().then(
-        (state) => { if (active) onChange(state.workflow); },
-        (error: unknown) => { if (active) setError(error instanceof Error ? error.message : "Could not read tunnel state."); },
+        (state) => { if (polling) onChange(state.workflow); },
+        (error: unknown) => { if (polling) setError(error instanceof Error ? error.message : "Could not read tunnel state."); },
       );
-    }, 3000);
+    }, connecting ? 500 : 3000);
     return () => {
-      active = false;
+      polling = false;
       window.clearInterval(timer);
     };
-  }, [connected, busy, onChange]);
+  }, [active, connecting, busy, onChange]);
 
   async function run(action: () => Promise<WorkflowState>) {
     onBusyChange(true);
@@ -56,14 +68,14 @@ export function ClientConnectionControls({
         <div>
           <dt className="text-muted">Status</dt>
           <dd className={failed ? "mt-1 text-warning" : "mt-1"} role="status">
-            {busy ? "Updating tunnel…" : connected ? "Connected" : failed ? "Connection failed" : "Disconnected"}
+            {busy ? "Updating tunnel…" : status}
           </dd>
         </div>
         <div>
           <dt className="text-muted">{connected ? "Connected endpoint" : "Endpoint"}</dt>
           <dd className="mt-1">{currentEndpoint || "Not set"}</dd>
         </div>
-        {connected && endpoint !== currentEndpoint && (
+        {active && endpoint !== currentEndpoint && (
           <div>
             <dt className="text-muted">Next endpoint</dt>
             <dd className="mt-1">{endpoint || "Not set"}</dd>
@@ -74,9 +86,9 @@ export function ClientConnectionControls({
         <p className="text-xs text-muted">Import a host invitation and trust its key to connect.</p>
       )}
       <div className="flex flex-wrap gap-2">
-        {connected ? (
-          <button type="button" className={buttonClass} disabled={busy} onClick={() => void run(Shell.Disconnect)}>
-            Disconnect
+        {active ? (
+          <button type="button" className={buttonClass} disabled={busy || disconnecting} onClick={() => void run(Shell.Disconnect)}>
+            {connecting ? "Cancel connection" : "Disconnect"}
           </button>
         ) : (
           <button type="button" className={buttonClass} disabled={busy || !workflow.client.hostName} onClick={() => void run(Shell.Connect)}>
@@ -85,7 +97,7 @@ export function ClientConnectionControls({
         )}
       </div>
       {(error || workflow.tunnel.failure) && (
-        <p className="text-xs text-warning" role="alert">{error || workflow.tunnel.failure}</p>
+        <p className="text-xs text-warning" role={failed || error ? "alert" : "status"}>{error || workflow.tunnel.failure}</p>
       )}
     </section>
   );

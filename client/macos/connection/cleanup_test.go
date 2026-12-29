@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/iammarco11/Wormhole/core/tunnel"
 )
@@ -40,11 +41,64 @@ func TestDisconnectReportsHelperCleanupError(t *testing.T) {
 		}
 	}()
 
-	active, err := dial(path, tunnel.Keys{}, netip.MustParseAddrPort("192.0.2.1:51820"))
+	active, err := dial(ctx, path, tunnel.Keys{}, netip.MustParseAddrPort("192.0.2.1:51820"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if err := active.Close(); err == nil || err.Error() != cleanupErr.Error() {
 		t.Fatalf("disconnect error = %v, want %v", err, cleanupErr)
+	}
+}
+
+func TestStartupCancellationWaitsForConfirmedCleanup(t *testing.T) {
+	dir, err := os.MkdirTemp("/tmp", "wormhole-")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer os.RemoveAll(dir)
+	path := filepath.Join(dir, "helper.sock")
+	listener, err := listen(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	helperCtx, stop := context.WithCancel(context.Background())
+	stopped := make(chan error, 1)
+	started, cleaned := make(chan struct{}), make(chan struct{})
+	go func() {
+		stopped <- serve(helperCtx, listener, func(ctx context.Context, _ request) (runningTunnel, error) {
+			close(started)
+			<-ctx.Done()
+			close(cleaned)
+			return runningTunnel{}, ctx.Err()
+		})
+	}()
+	defer func() {
+		stop()
+		if err := <-stopped; err != nil {
+			t.Error(err)
+		}
+	}()
+
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	result := make(chan error, 1)
+	go func() {
+		_, err := dial(ctx, path, tunnel.Keys{}, netip.MustParseAddrPort("192.0.2.1:51820"))
+		result <- err
+	}()
+	select {
+	case <-started:
+	case <-ctx.Done():
+		t.Fatal("the helper did not start its connection")
+	}
+	cancel()
+	if err := <-result; !errors.Is(err, context.Canceled) {
+		t.Fatalf("cancel returned %v before a confirmed cleanup", err)
+	}
+	select {
+	case <-cleaned:
+	default:
+		t.Fatal("the client returned before the helper cleaned up")
 	}
 }

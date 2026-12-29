@@ -18,6 +18,8 @@ const anchor = "com.apple/000.wormhole"
 const dnsPrimary = "9.9.9.9"
 const dnsSecondary = "149.112.112.112"
 
+type CleanupError struct{ error }
+
 type Policy struct {
 	cleanup *exec.Cmd
 	pipe    io.WriteCloser
@@ -65,7 +67,10 @@ func Install(ctx context.Context, name string, endpoint netip.AddrPort) (_ *Poli
 		}
 		if _, err := io.WriteString(policy.pipe, "route\n"); err != nil {
 			_, cleanupErr := command(context.Background(), "/sbin/route", "", append([]string{"-n", "delete", "-inet", "-host", endpoint.Addr().String()}, original.routeArgs()...)...)
-			return nil, errors.Join(err, cleanupErr)
+			if cleanupErr != nil {
+				return nil, CleanupError{errors.Join(err, cleanupErr)}
+			}
+			return nil, err
 		}
 	}
 
@@ -76,7 +81,10 @@ func Install(ctx context.Context, name string, endpoint netip.AddrPort) (_ *Poli
 	}
 	if _, notifyErr := fmt.Fprintln(policy.pipe, token); notifyErr != nil {
 		_, cleanupErr := command(context.Background(), "/sbin/pfctl", "", "-X", token)
-		return nil, errors.Join(notifyErr, cleanupErr)
+		if cleanupErr != nil {
+			return nil, CleanupError{errors.Join(notifyErr, cleanupErr)}
+		}
+		return nil, notifyErr
 	}
 	if err != nil {
 		return nil, fmt.Errorf("enable the macOS packet filter: %w", err)
@@ -121,7 +129,7 @@ func (policy *Policy) Close() error {
 		policy.dns()
 	}
 	if err := errors.Join(policy.pipe.Close(), policy.cleanup.Wait()); err != nil {
-		return fmt.Errorf("could not finish macOS route and packet filter cleanup: %w", err)
+		return CleanupError{fmt.Errorf("could not finish macOS route and packet filter cleanup: %w", err)}
 	}
 	return nil
 }

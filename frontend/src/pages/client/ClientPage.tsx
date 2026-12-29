@@ -11,6 +11,7 @@ type ClientPageProps = {
 
 export function ClientPage({ workflow, endpointOverride, onChange }: ClientPageProps) {
   const [busy, setBusy] = useState(false);
+  const tunnelActive = ["connecting", "connected", "reconnecting", "disconnecting"].includes(workflow.connection);
   return (
     <>
       <ClientConnectionControls
@@ -22,7 +23,7 @@ export function ClientPage({ workflow, endpointOverride, onChange }: ClientPageP
       />
       <ClientPairingControls
         pairing={workflow.client}
-        connected={workflow.connection === "connected"}
+        tunnelActive={tunnelActive}
         busy={busy}
         onBusyChange={setBusy}
         onChange={onChange}

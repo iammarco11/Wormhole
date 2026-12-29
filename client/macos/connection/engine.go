@@ -77,7 +77,7 @@ func waitForHandshake(ctx context.Context, engine *device.Device) error {
 		}
 		select {
 		case <-ctx.Done():
-			return errors.New("no WireGuard handshake from the host. Check host approval, the endpoint, and the router UDP forward")
+			return retryableError{errors.New("no WireGuard handshake from the host. Check host approval, the endpoint, and the router UDP forward")}
 		case <-ticker.C:
 		}
 	}

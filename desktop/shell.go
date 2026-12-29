@@ -35,7 +35,7 @@ type Shell struct {
 	identity    *pairing.Identity
 	hostService HostService
 	clientDial  connection.Dialer
-	session     connection.Session
+	clientRun   *clientRun
 	host        *windows.Pairing
 	client      *macos.Pairing
 	workflow    types.WorkflowState
@@ -90,7 +90,6 @@ func (s *Shell) State() (ShellState, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	s.syncClientTunnel()
 	profile, err := s.profiles.Load()
 	if err != nil {
 		return ShellState{}, fmt.Errorf("load local profile: %w", err)
@@ -180,7 +179,6 @@ func (s *Shell) changeWorkflow(change func(*types.WorkflowState) error) (types.W
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	s.syncClientTunnel()
 	next := s.workflow
 	if err := change(&next); err != nil {
 		return types.WorkflowState{}, err

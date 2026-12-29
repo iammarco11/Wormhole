@@ -8,14 +8,14 @@ const buttonClass =
 
 type ClientPairingProps = {
   pairing: ClientPairing;
-  connected: boolean;
+  tunnelActive: boolean;
   busy: boolean;
   onBusyChange: (busy: boolean) => void;
   onChange: (workflow: WorkflowState) => void;
 };
 
 export function ClientPairingControls({
-  pairing, connected, busy, onBusyChange, onChange,
+  pairing, tunnelActive, busy, onBusyChange, onChange,
 }: ClientPairingProps) {
   const [invitation, setInvitation] = useState("");
   const [feedback, setFeedback] = useState<{ text: string; error: boolean }>();
@@ -54,12 +54,12 @@ export function ClientPairingControls({
             className="rounded-sm border border-white/25 bg-black px-3 py-2 text-xs text-white focus-visible:outline-2 focus-visible:outline-warning"
             value={invitation}
             onChange={(event) => setInvitation(event.currentTarget.value)}
-            disabled={busy || connected}
+            disabled={busy || tunnelActive}
             spellCheck={false}
             required
           />
         </label>
-        <button type="submit" className={buttonClass} disabled={busy || connected}>Import invitation</button>
+        <button type="submit" className={buttonClass} disabled={busy || tunnelActive}>Import invitation</button>
       </form>
       {pairing.review.name && (
         <div className="space-y-2 rounded-sm border border-white/25 p-3 text-xs">
@@ -69,7 +69,7 @@ export function ClientPairingControls({
           </p>
           <p className="text-muted">Compare the fingerprint with the host before trusting it.</p>
           <div className="flex flex-wrap gap-2">
-            <button type="button" className={buttonClass} disabled={busy || connected}
+            <button type="button" className={buttonClass} disabled={busy || tunnelActive}
               onClick={() => void run(async () => onChange(await Shell.ReviewHostKey(true)))}>
               Trust host key
             </button>
@@ -98,7 +98,7 @@ export function ClientPairingControls({
                 Copy response
               </button>
             )}
-            <button type="button" className={buttonClass} disabled={busy || connected}
+            <button type="button" className={buttonClass} disabled={busy || tunnelActive}
               onClick={() => void run(async () => onChange(await Shell.ForgetHost()))}>
               Forget host
             </button>
