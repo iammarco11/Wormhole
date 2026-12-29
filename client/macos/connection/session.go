@@ -1,6 +1,7 @@
 package connection
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -13,14 +14,19 @@ import (
 	"github.com/iammarco11/Wormhole/core/tunnel"
 )
 
-const handshakeTimeout = 15 * time.Second
+const (
+	handshakeTimeout = 15 * time.Second
+	AttemptTimeout   = handshakeTimeout + 30*time.Second
+	cleanupTimeout   = 5 * time.Second
+)
 
 type Session interface {
 	Done() <-chan struct{}
+	Err() error
 	Close() error
 }
 
-type Dialer func(tunnel.Keys, netip.AddrPort) (Session, error)
+type Dialer func(context.Context, tunnel.Keys, netip.AddrPort) (Session, error)
 
 type request struct {
 	PrivateKey string `json:"privateKey"`
@@ -29,7 +35,47 @@ type request struct {
 }
 
 type response struct {
-	Error string `json:"error,omitempty"`
+	Error      string `json:"error,omitempty"`
+	Canceled   bool   `json:"canceled,omitempty"`
+	Retryable  bool   `json:"retryable,omitempty"`
+	CleanupErr bool   `json:"cleanupFailed,omitempty"`
+}
+
+type retryableError struct{ error }
+type cleanupError struct{ error }
+
+func CanRetry(err error) bool {
+	var transient retryableError
+	return errors.Is(err, context.DeadlineExceeded) || errors.As(err, &transient)
+}
+
+func CleanupFailed(err error) bool {
+	var cleanup cleanupError
+	return errors.As(err, &cleanup)
+}
+
+func responseFor(err error) response {
+	if err == nil {
+		return response{}
+	}
+	return response{Error: err.Error(), Canceled: errors.Is(err, context.Canceled), CleanupErr: CleanupFailed(err), Retryable: CanRetry(err)}
+}
+
+func (reply response) err() error {
+	if reply.Error == "" {
+		return nil
+	}
+	err := errors.New(reply.Error)
+	if reply.CleanupErr {
+		return cleanupError{err}
+	}
+	if reply.Canceled {
+		return context.Canceled
+	}
+	if reply.Retryable {
+		return retryableError{err}
+	}
+	return err
 }
 
 type session struct {
@@ -42,53 +88,76 @@ func socketPath(uid int) string {
 	return fmt.Sprintf("/var/run/wormhole-client-%d.sock", uid)
 }
 
-func DialHelper(keys tunnel.Keys, endpoint netip.AddrPort) (Session, error) {
-	return dial(socketPath(os.Getuid()), keys, endpoint)
+func DialHelper(ctx context.Context, keys tunnel.Keys, endpoint netip.AddrPort) (Session, error) {
+	return dial(ctx, socketPath(os.Getuid()), keys, endpoint)
 }
 
-func dial(path string, keys tunnel.Keys, endpoint netip.AddrPort) (Session, error) {
-	address := &net.UnixAddr{Name: path, Net: "unix"}
-	socket, err := net.DialUnix("unix", nil, address)
+func dial(ctx context.Context, path string, keys tunnel.Keys, endpoint netip.AddrPort) (Session, error) {
+	dialer := net.Dialer{}
+	conn, err := dialer.DialContext(ctx, "unix", path)
 	if err != nil {
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
 		return nil, errors.New("the Wormhole tunnel helper is unavailable. Start it with administrator privileges")
 	}
-	if err := socket.SetDeadline(time.Now().Add(handshakeTimeout + 30*time.Second)); err != nil {
-		socket.Close()
-		return nil, err
-	}
+	socket := conn.(*net.UnixConn)
+	transferred := false
+	defer func() {
+		if !transferred {
+			_ = socket.Close()
+		}
+	}()
+
+	canceled := make(chan struct{})
+	stop := context.AfterFunc(ctx, func() {
+		_ = socket.SetDeadline(time.Now().Add(cleanupTimeout))
+		// EOF cancels startup on the helper. Retain the read side for its cleanup report.
+		_ = socket.CloseWrite()
+		close(canceled)
+	})
+	defer stop()
 	req := request{PrivateKey: keys.Private.String(), PeerKey: keys.Peer.String(), Endpoint: endpoint.String()}
 	if err := json.NewEncoder(socket).Encode(req); err != nil {
-		socket.Close()
+		if ctx.Err() != nil {
+			return nil, cleanupError{errors.New("the tunnel helper did not confirm startup cleanup")}
+		}
 		return nil, errors.New("could not submit the tunnel request")
 	}
 
-	var result response
-	replies := json.NewDecoder(io.LimitReader(socket, 2048))
-	if err := replies.Decode(&result); err != nil {
-		socket.Close()
-		return nil, errors.New("the tunnel helper stopped responding")
+	var initial response
+	replies := json.NewDecoder(io.LimitReader(socket, 4096))
+	if err := replies.Decode(&initial); err != nil {
+		return nil, cleanupError{errors.New("the tunnel helper did not confirm startup cleanup")}
 	}
-	if result.Error != "" {
-		// The helper reports startup errors only after closing its tunnel.
-		socket.Close()
-		return nil, errors.New(result.Error)
-	}
-	if err := socket.SetDeadline(time.Time{}); err != nil {
-		socket.Close()
-		return nil, err
+	if !stop() {
+		<-canceled
 	}
 
+	if err := initial.err(); err != nil {
+		if ctx.Err() != nil && (initial.Canceled || initial.Retryable) && !initial.CleanupErr {
+			return nil, ctx.Err()
+		}
+		return nil, err
+	}
 	active := &session{socket: socket, done: make(chan struct{})}
+	transferred = true
 	go func() {
 		defer close(active.done)
 		defer socket.Close()
 		var ended response
 		if err := replies.Decode(&ended); err != nil {
-			active.err = errors.New("the tunnel helper did not confirm macOS cleanup")
-		} else if ended.Error != "" {
-			active.err = errors.New(ended.Error)
+			active.err = cleanupError{errors.New("the tunnel helper did not confirm macOS cleanup")}
+		} else {
+			active.err = ended.err()
 		}
 	}()
+	if ctx.Err() != nil {
+		if err := active.Close(); CleanupFailed(err) {
+			return nil, err
+		}
+		return nil, ctx.Err()
+	}
 	return active, nil
 }
 
@@ -96,29 +165,25 @@ func (active *session) Done() <-chan struct{} {
 	return active.done
 }
 
-func (active *session) Close() error {
-	// The helper may already have closed the socket. Its final response is authoritative.
-	_ = active.socket.CloseWrite()
-	timer := time.NewTimer(5 * time.Second)
-	defer timer.Stop()
+func (active *session) Err() error {
 	select {
 	case <-active.done:
 		return active.err
-	case <-timer.C:
-		active.socket.Close()
-		return errors.New("the tunnel helper did not confirm disconnect")
+	default:
+		return nil
 	}
 }
 
-func Failure(active Session) string {
-	if active, ok := active.(*session); ok {
-		select {
-		case <-active.done:
-			if active.err != nil {
-				return active.err.Error()
-			}
-		default:
-		}
+func (active *session) Close() error {
+	// The helper may already have closed the socket. Its final response is authoritative.
+	_ = active.socket.CloseWrite()
+	timer := time.NewTimer(cleanupTimeout)
+	defer timer.Stop()
+	select {
+	case <-active.done:
+		return active.Err()
+	case <-timer.C:
+		_ = active.socket.Close()
+		return cleanupError{errors.New("the tunnel helper did not confirm disconnect")}
 	}
-	return "the tunnel helper disconnected"
 }

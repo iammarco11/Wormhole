@@ -12,6 +12,9 @@ export interface ClientPairing {
 export interface ClientTunnel {
     "endpoint": string;
     "failure": string;
+    "retryAttempt": number;
+    "retryLimit": number;
+    "retryAt": number;
 }
 
 export interface DeviceProfile {

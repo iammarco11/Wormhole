@@ -64,11 +64,14 @@ func serveSession(ctx context.Context, socket *net.UnixConn, handle requestHandl
 	active, err := handle(sessionCtx, req)
 	_ = socket.SetWriteDeadline(time.Now().Add(time.Second))
 	if err != nil {
-		_ = json.NewEncoder(socket).Encode(response{Error: err.Error()})
+		_ = json.NewEncoder(socket).Encode(responseFor(err))
 		return
 	}
-	if sessionCtx.Err() != nil {
-		_ = active.close()
+	if err := sessionCtx.Err(); err != nil {
+		if cleanup := active.close(); cleanup != nil {
+			err = cleanupError{cleanup}
+		}
+		_ = json.NewEncoder(socket).Encode(responseFor(err))
 		return
 	}
 	if err := json.NewEncoder(socket).Encode(response{}); err != nil {
@@ -79,12 +82,11 @@ func serveSession(ctx context.Context, socket *net.UnixConn, handle requestHandl
 	case <-sessionCtx.Done():
 	case err = <-active.lost:
 	}
-	var ended response
-	if err := errors.Join(err, active.close()); err != nil {
-		ended.Error = err.Error()
+	if cleanup := active.close(); cleanup != nil {
+		err = cleanupError{cleanup}
 	}
 	_ = socket.SetWriteDeadline(time.Now().Add(time.Second))
-	_ = json.NewEncoder(socket).Encode(ended)
+	_ = json.NewEncoder(socket).Encode(responseFor(err))
 }
 
 func listen(path string) (*net.UnixListener, error) {

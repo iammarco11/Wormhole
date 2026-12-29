@@ -42,8 +42,8 @@ func (client *Pairing) ImportInvitation(state *types.WorkflowState, code string)
 	invitation.HostName = host.Name
 	invitation.Endpoint = host.Endpoint
 
-	if state.Connection == types.ConnectionConnected {
-		return errors.New("disconnect before importing another invitation")
+	if types.ConnectionActive(state.Connection) {
+		return errors.New("disconnect or cancel the connection before importing another invitation")
 	}
 	if peer := client.identity.Peer(); peer != nil && peer.PublicKey != invitation.HostPublicKey {
 		return errors.New("forget the saved host before trusting a different key")
@@ -63,8 +63,8 @@ func (client *Pairing) ReviewHostKey(state *types.WorkflowState, profiles config
 		state.Client.Review = types.HostKeyReview{}
 		return nil
 	}
-	if state.Connection == types.ConnectionConnected {
-		return errors.New("disconnect before trusting a host invitation")
+	if types.ConnectionActive(state.Connection) {
+		return errors.New("disconnect or cancel the connection before trusting a host invitation")
 	}
 	profile, err := profiles.Load()
 	if err != nil {
@@ -90,8 +90,8 @@ func (client *Pairing) ReviewHostKey(state *types.WorkflowState, profiles config
 }
 
 func (client *Pairing) ForgetHost(state *types.WorkflowState) error {
-	if state.Connection == types.ConnectionConnected {
-		return errors.New("disconnect before forgetting the host")
+	if types.ConnectionActive(state.Connection) {
+		return errors.New("disconnect or cancel the connection before forgetting the host")
 	}
 	if err := client.identity.SetPeer(nil); err != nil {
 		return err

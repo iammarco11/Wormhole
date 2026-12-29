@@ -51,7 +51,20 @@ Keep that terminal open. Launch the desktop app as your normal user. The invitat
 
 After **Connect**, the helper keeps the WireGuard endpoint on the existing network, routes IPv4 Internet traffic through the tunnel, sets temporary IPv4 DNS resolvers, and blocks off-tunnel traffic and non-loopback IPv6 with a macOS packet filter anchor. Connecting clears existing IPv6 packet filter states. The helper requires the standard macOS `com.apple/*` PF anchor and refuses to replace conflicting routes. **Connected** requires an authenticated handshake and a DNS response through the gateway. On disconnect, app exit, or repeated gateway health-check failure, Wormhole releases its temporary routes, DNS, and packet filter state. The app reports a failed or unconfirmed cleanup. Press Ctrl-C in the helper terminal to stop the helper.
 
+On connection failure, macOS restores local Internet access before retrying. Wormhole makes up to eight automatic retries, waiting 1, 2, 4, 8, 16, 30, 30, and 30 seconds before the respective attempts. Each attempt has a 45-second deadline and can take up to five extra seconds to confirm cleanup. **Cancel connection** stops waiting or cancels the current attempt. **Retry connection** starts a new sequence. An unconfirmed cleanup stops automatic retries.
+
 Run `go test ./...` after building the frontend. The automated walkthrough checks a real WireGuard handshake and an HTTP request outside the tunnel subnet using userspace peers. Native verification requires a Windows host for service, forwarding, and firewall tests, and administrator access on macOS for route, DNS, and PF tests. Test a remote connection across two networks and compare the client's public IPv4 with the Windows host's.
+
+## Build release packages
+
+On a Mac with Go, Node.js, and the Xcode command-line tools, run:
+
+```sh
+npm --prefix frontend ci
+./installers/build-release.sh
+```
+
+The files are written to `bin/release/`. The two portable Windows EXEs target AMD64 and ARM64 and require WireGuard for Windows. Run the host as administrator. The universal macOS disk image contains the app and privileged helper for Intel and Apple Silicon, with a minimum target of macOS 14.5. The app is ad-hoc signed for personal-use testing. Developer ID signing and notarization are separate distribution steps.
 
 ## Repository layout
 

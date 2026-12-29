@@ -72,7 +72,7 @@ func TestWorkflowStateStartsFresh(t *testing.T) {
 		t.Fatal(err)
 	}
 	pairClientForTest(t, host, client)
-	if _, err := client.Connect(); err != nil {
+	if _, err := connectClient(t, client); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := client.SaveProfile(types.DeviceProfile{Name: "Laptop"}); err != nil {

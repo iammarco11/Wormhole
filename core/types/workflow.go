@@ -10,14 +10,29 @@ const (
 )
 
 const (
-	ConnectionDisconnected = "disconnected"
-	ConnectionConnected    = "connected"
-	ConnectionFailed       = "failed"
+	ConnectionDisconnected  = "disconnected"
+	ConnectionConnecting    = "connecting"
+	ConnectionConnected     = "connected"
+	ConnectionReconnecting  = "reconnecting"
+	ConnectionDisconnecting = "disconnecting"
+	ConnectionFailed        = "failed"
 )
 
 type ClientTunnel struct {
-	Endpoint string `json:"endpoint"`
-	Failure  string `json:"failure"`
+	Endpoint     string `json:"endpoint"`
+	Failure      string `json:"failure"`
+	RetryAttempt int    `json:"retryAttempt"`
+	RetryLimit   int    `json:"retryLimit"`
+	RetryAt      int64  `json:"retryAt"`
+}
+
+func ConnectionActive(state string) bool {
+	switch state {
+	case ConnectionConnecting, ConnectionConnected, ConnectionReconnecting, ConnectionDisconnecting:
+		return true
+	default:
+		return false
+	}
 }
 
 type DeviceProfile struct {
