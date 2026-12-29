@@ -27,7 +27,6 @@ export interface HostKeyReview {
 export interface HostNetwork {
     "lanEndpoint": string;
     "publicEndpoint": string;
-    "routerIp": string;
     "wanIp": string;
     "mapping": string;
     "detail": string;

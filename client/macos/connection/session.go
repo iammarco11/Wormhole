@@ -8,7 +8,6 @@ import (
 	"net"
 	"net/netip"
 	"os"
-	"sync"
 	"time"
 
 	"github.com/iammarco11/Wormhole/core/tunnel"
@@ -34,10 +33,9 @@ type response struct {
 }
 
 type session struct {
-	socket  *net.UnixConn
-	done    chan struct{}
-	mu      sync.Mutex
-	failure string
+	socket *net.UnixConn
+	done   chan struct{}
+	err    error // Read only after done is closed.
 }
 
 func socketPath(uid int) string {
@@ -85,10 +83,10 @@ func dial(path string, keys tunnel.Keys, endpoint netip.AddrPort) (Session, erro
 		defer close(active.done)
 		defer socket.Close()
 		var ended response
-		if err := replies.Decode(&ended); err == nil {
-			active.mu.Lock()
-			active.failure = ended.Error
-			active.mu.Unlock()
+		if err := replies.Decode(&ended); err != nil {
+			active.err = errors.New("the tunnel helper did not confirm macOS cleanup")
+		} else if ended.Error != "" {
+			active.err = errors.New(ended.Error)
 		}
 	}()
 	return active, nil
@@ -99,20 +97,13 @@ func (active *session) Done() <-chan struct{} {
 }
 
 func (active *session) Close() error {
-	if err := active.socket.CloseWrite(); err != nil {
-		select {
-		case <-active.done:
-			return nil
-		default:
-			return err
-		}
-	}
-
+	// The helper may already have closed the socket. Its final response is authoritative.
+	_ = active.socket.CloseWrite()
 	timer := time.NewTimer(5 * time.Second)
 	defer timer.Stop()
 	select {
 	case <-active.done:
-		return nil
+		return active.err
 	case <-timer.C:
 		active.socket.Close()
 		return errors.New("the tunnel helper did not confirm disconnect")
@@ -120,11 +111,13 @@ func (active *session) Close() error {
 }
 
 func Failure(active Session) string {
-	if session, ok := active.(*session); ok {
-		session.mu.Lock()
-		defer session.mu.Unlock()
-		if session.failure != "" {
-			return session.failure
+	if active, ok := active.(*session); ok {
+		select {
+		case <-active.done:
+			if active.err != nil {
+				return active.err.Error()
+			}
+		default:
 		}
 	}
 	return "the tunnel helper disconnected"

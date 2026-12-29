@@ -15,9 +15,6 @@ func Endpoint(local, router, public netip.Addr, mapping string, external netip.A
 		return report
 	}
 	report.LANEndpoint = netip.AddrPortFrom(local, tunnel.ListenPort).String()
-	if router.IsValid() && !router.IsUnspecified() {
-		report.RouterIP = router.String()
-	}
 	if external.IsValid() {
 		wan := external.Addr()
 		report.WANIP = wan.String()
@@ -37,8 +34,8 @@ func Endpoint(local, router, public netip.Addr, mapping string, external netip.A
 		return report
 	}
 	locator := "your router"
-	if report.RouterIP != "" {
-		locator = "the router at " + report.RouterIP
+	if router.IsValid() && !router.IsUnspecified() {
+		locator = "the router at " + router.String()
 	}
 	report.Detail = fmt.Sprintf("No automatic UDP mapping. In %s, forward external UDP %d to %s, or use an existing forward. If you choose another external port, enter it in the client endpoint override. If the router WAN address is private or differs from the public IPv4, check for upstream NAT or CGNAT.", locator, tunnel.ListenPort, report.LANEndpoint)
 	if !public.IsValid() {

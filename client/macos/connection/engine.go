@@ -17,7 +17,7 @@ import (
 )
 
 type runningTunnel struct {
-	close func()
+	close func() error
 	lost  <-chan error
 }
 

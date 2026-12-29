@@ -86,17 +86,16 @@ func startNative(ctx context.Context, req request) (runningTunnel, error) {
 	}
 	if err := routing.CheckInternet(ctx); err != nil {
 		closeEngine()
-		policy.Close()
-		return runningTunnel{}, err
+		return runningTunnel{}, errors.Join(err, policy.Close())
 	}
 
 	health, stop := context.WithCancel(ctx)
 	lost := make(chan error, 1)
 	go monitorInternet(health, lost)
-	return runningTunnel{lost: lost, close: func() {
+	return runningTunnel{lost: lost, close: func() error {
 		stop()
 		closeEngine()
-		policy.Close()
+		return policy.Close()
 	}}, nil
 }
 
@@ -114,7 +113,7 @@ func monitorInternet(ctx context.Context, lost chan<- error) {
 			} else if ctx.Err() == nil {
 				failures++
 				if failures == 2 {
-					lost <- errors.New("the Windows gateway stopped forwarding traffic. Local Internet settings were restored")
+					lost <- errors.New("the Windows gateway stopped forwarding traffic")
 					return
 				}
 			}

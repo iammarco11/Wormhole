@@ -85,8 +85,8 @@ export function HostTunnelControls({ approved }: { approved: boolean }) {
             Start hosting
           </button>
           <button type="button" className="rounded-sm border border-white/40 px-3 py-2 text-xs hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-warning disabled:opacity-60"
-            disabled={busy || (status !== "running" && status !== "gateway offline") || !!statusError} onClick={() => void change(Shell.StopHosting)}>
-            Stop hosting
+            disabled={busy || (status !== "running" && status !== "gateway offline" && status !== "cleanup pending") || !!statusError} onClick={() => void change(Shell.StopHosting)}>
+            {status === "cleanup pending" ? "Retry cleanup" : "Stop hosting"}
           </button>
         </div>
       </div>

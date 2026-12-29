@@ -96,9 +96,10 @@ func TestHelperHandshakeAndTraffic(t *testing.T) {
 			if err != nil {
 				return runningTunnel{}, err
 			}
-			return runningTunnel{close: func() {
+			return runningTunnel{close: func() error {
 				closeEngine()
 				close(closedTunnel)
+				return nil
 			}}, nil
 		})
 	}()

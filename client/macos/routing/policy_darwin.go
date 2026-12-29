@@ -30,7 +30,7 @@ type path struct {
 	host    bool
 }
 
-func Install(ctx context.Context, name string, endpoint netip.AddrPort) (*Policy, error) {
+func Install(ctx context.Context, name string, endpoint netip.AddrPort) (_ *Policy, err error) {
 	original, err := routeTo(ctx, endpoint.Addr().String())
 	if err != nil || original.name == name || original.name == "" {
 		return nil, errors.New("could not identify the local network route to the WireGuard endpoint")
@@ -51,10 +51,9 @@ func Install(ctx context.Context, name string, endpoint netip.AddrPort) (*Policy
 	if err != nil {
 		return nil, err
 	}
-	failed := true
 	defer func() {
-		if failed {
-			policy.Close()
+		if err != nil {
+			err = errors.Join(err, policy.Close())
 		}
 	}()
 
@@ -65,22 +64,29 @@ func Install(ctx context.Context, name string, endpoint netip.AddrPort) (*Policy
 			return nil, fmt.Errorf("keep the WireGuard endpoint outside the tunnel: %w", err)
 		}
 		if _, err := io.WriteString(policy.pipe, "route\n"); err != nil {
-			_, _ = command(context.Background(), "/sbin/route", "", append([]string{"-n", "delete", "-inet", "-host", endpoint.Addr().String()}, original.routeArgs()...)...)
-			return nil, err
+			_, cleanupErr := command(context.Background(), "/sbin/route", "", append([]string{"-n", "delete", "-inet", "-host", endpoint.Addr().String()}, original.routeArgs()...)...)
+			return nil, errors.Join(err, cleanupErr)
 		}
 	}
 
 	output, err = command(ctx, "/sbin/pfctl", "", "-E")
 	token, ok := enableToken(output)
-	if err != nil || !ok {
+	if !ok {
 		return nil, errors.New("could not enable the macOS packet filter with a cleanup reference")
 	}
-	if _, err := fmt.Fprintln(policy.pipe, token); err != nil {
-		_, _ = command(context.Background(), "/sbin/pfctl", "", "-X", token)
-		return nil, err
+	if _, notifyErr := fmt.Fprintln(policy.pipe, token); notifyErr != nil {
+		_, cleanupErr := command(context.Background(), "/sbin/pfctl", "", "-X", token)
+		return nil, errors.Join(notifyErr, cleanupErr)
+	}
+	if err != nil {
+		return nil, fmt.Errorf("enable the macOS packet filter: %w", err)
 	}
 	if _, err := command(ctx, "/sbin/pfctl", rules, "-a", anchor, "-f", "-"); err != nil {
 		return nil, fmt.Errorf("start the macOS tunnel packet filter: %w", err)
+	}
+	// Existing IPv6 states would otherwise bypass the newly loaded rules.
+	if _, err := command(ctx, "/sbin/pfctl", "", "-k", "::/0"); err != nil {
+		return nil, fmt.Errorf("clear existing IPv6 packet filter states: %w", err)
 	}
 
 	// Split default routes leave the original default in place. The kernel
@@ -107,16 +113,17 @@ func Install(ctx context.Context, name string, endpoint netip.AddrPort) (*Policy
 	if err := waitForSystemDNS(ctx); err != nil {
 		return nil, err
 	}
-	failed = false
 	return policy, nil
 }
 
-func (policy *Policy) Close() {
+func (policy *Policy) Close() error {
 	if policy.dns != nil {
 		policy.dns()
 	}
-	_ = policy.pipe.Close()
-	_ = policy.cleanup.Wait()
+	if err := errors.Join(policy.pipe.Close(), policy.cleanup.Wait()); err != nil {
+		return fmt.Errorf("could not finish macOS route and packet filter cleanup: %w", err)
+	}
+	return nil
 }
 
 func waitForSystemDNS(ctx context.Context) error {
@@ -212,7 +219,7 @@ func hasUsableAnchor(output string) bool {
 
 func firewallRules(name string, endpoint netip.AddrPort) string {
 	return fmt.Sprintf(`table <wormhole_direct> const { 127.0.0.0/8, 255.255.255.255/32, %s/32 }
-block drop out quick inet6 from any to ! ::1
+block drop quick on ! lo0 inet6 all
 block drop out quick on ! %s inet from any to ! <wormhole_direct>
 block drop out quick on ! %s inet proto tcp from any to %s
 block drop out quick on ! %s inet proto udp from any to %s port != %d
@@ -245,16 +252,26 @@ done
 anchor=$1
 peer=$2
 shift 2
-if [ -n "$pinned" ]; then /sbin/route -q -n delete -inet -host "$peer" "$@" >/dev/null 2>&1; fi
-if [ -n "$token" ]; then
-    /sbin/pfctl -a "$anchor" -F rules >/dev/null 2>&1
-    /sbin/pfctl -a "$anchor" -F Tables >/dev/null 2>&1
-    /sbin/pfctl -X "$token" >/dev/null 2>&1
+failed=0
+if [ -n "$pinned" ]; then
+    if ! output=$(/sbin/route -q -n delete -inet -host "$peer" "$@" 2>&1); then
+        case "$output" in
+            *"not in table"*|*"No such process"*) ;;
+            *) failed=1 ;;
+        esac
+    fi
 fi
+if [ -n "$token" ]; then
+    /sbin/pfctl -a "$anchor" -F rules || failed=1
+    /sbin/pfctl -a "$anchor" -F Tables || failed=1
+    /sbin/pfctl -X "$token" || failed=1
+fi
+exit "$failed"
 `
 	args := []string{"-c", script, "wormhole-cleanup", anchor, endpoint.Addr().String()}
 	args = append(args, original.routeArgs()...)
 	child := exec.Command("/bin/sh", args...)
+	child.Env = []string{"LC_ALL=C"}
 	child.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	pipe, err := child.StdinPipe()
 	if err != nil {

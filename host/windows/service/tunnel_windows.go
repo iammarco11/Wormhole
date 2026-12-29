@@ -75,7 +75,11 @@ func (host Tunnel) Status() (string, error) {
 	service, err := openGateway(manager, executable)
 	if errors.Is(err, windows.ERROR_SERVICE_DOES_NOT_EXIST) {
 		if status == "stopped" {
-			return status, nil
+			configPath, _, err := servicePaths()
+			if err != nil {
+				return "", err
+			}
+			return stoppedStatus(configPath)
 		}
 		return "gateway offline", nil
 	}
@@ -125,6 +129,8 @@ func (host Tunnel) Start(keys tunnel.Keys) error {
 		return nil
 	case "gateway offline":
 		return errors.New("stop the existing WireGuard tunnel, then start hosting again")
+	case cleanupPending:
+		return errors.New("retry gateway cleanup before starting hosting again")
 	case "starting", "stopping":
 		return errors.New("wait for the WireGuard service to finish its current operation")
 	}
@@ -192,15 +198,9 @@ func (Tunnel) Stop() error {
 	if err != nil {
 		return err
 	}
-	remove := func(path string) error {
-		err := os.Remove(path)
-		if errors.Is(err, os.ErrNotExist) {
-			return nil
-		}
-		return err
-	}
-	return errors.Join(remove(configPath), remove(status), gateway.WireGuardFirewall(context.Background(), false),
+	cleanupErr := errors.Join(gateway.WireGuardFirewall(context.Background(), false),
 		gateway.RemoveNAT(context.Background()), gateway.RemoveIsolation())
+	return finishGatewayCleanup(configPath, status, cleanupErr)
 }
 
 func stopTunnel(configPath, executable string) error {

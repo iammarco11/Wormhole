@@ -68,23 +68,23 @@ func serveSession(ctx context.Context, socket *net.UnixConn, handle requestHandl
 		return
 	}
 	if sessionCtx.Err() != nil {
-		active.close()
+		_ = active.close()
 		return
 	}
 	if err := json.NewEncoder(socket).Encode(response{}); err != nil {
-		active.close()
+		_ = active.close()
 		return
 	}
 	select {
 	case <-sessionCtx.Done():
-		active.close()
-	case err := <-active.lost:
-		active.close()
-		if err != nil {
-			_ = socket.SetWriteDeadline(time.Now().Add(time.Second))
-			_ = json.NewEncoder(socket).Encode(response{Error: err.Error()})
-		}
+	case err = <-active.lost:
 	}
+	var ended response
+	if err := errors.Join(err, active.close()); err != nil {
+		ended.Error = err.Error()
+	}
+	_ = socket.SetWriteDeadline(time.Now().Add(time.Second))
+	_ = json.NewEncoder(socket).Encode(ended)
 }
 
 func listen(path string) (*net.UnixListener, error) {

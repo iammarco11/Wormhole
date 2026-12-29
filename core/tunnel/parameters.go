@@ -9,7 +9,6 @@ const (
 	MTU            = 1420
 	HostAddress    = "10.203.217.1"
 	ClientAddress  = "10.203.217.2"
-	HostPrefix     = HostAddress + "/32"
 	ClientPrefix   = ClientAddress + "/32"
 )
 

@@ -40,14 +40,15 @@ func RunGatewayService() error {
 	if err != nil {
 		return err
 	}
-	return svc.Run(gatewayName, gatewayHandler{statusPath: path})
+	return svc.Run(gatewayName, &gatewayHandler{statusPath: path})
 }
 
 type gatewayHandler struct {
 	statusPath string
+	lastReport types.HostNetwork
 }
 
-func (handler gatewayHandler) Execute(_ []string, requests <-chan svc.ChangeRequest, statuses chan<- svc.Status) (bool, uint32) {
+func (handler *gatewayHandler) Execute(_ []string, requests <-chan svc.ChangeRequest, statuses chan<- svc.Status) (bool, uint32) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	status := svc.Status{State: svc.StartPending, WaitHint: 45000, CheckPoint: 1}
@@ -92,7 +93,7 @@ func (handler gatewayHandler) Execute(_ []string, requests <-chan svc.ChangeRequ
 	}
 }
 
-func (handler gatewayHandler) run(ctx context.Context, ready chan<- error) error {
+func (handler *gatewayHandler) run(ctx context.Context, ready chan<- error) error {
 	handler.publish(types.HostNetwork{Detail: "Starting Windows forwarding and isolation…"})
 	prepare := func() error {
 		if err := gateway.InstallIsolation(); err != nil {
@@ -121,7 +122,7 @@ func (handler gatewayHandler) run(ctx context.Context, ready chan<- error) error
 	return handler.watchUplink(ctx)
 }
 
-func (handler gatewayHandler) watchUplink(ctx context.Context) error {
+func (handler *gatewayHandler) watchUplink(ctx context.Context) error {
 	var current gateway.Uplink
 	var lease *portmapping.Lease
 	var renewAt time.Time
@@ -190,10 +191,13 @@ func (handler gatewayHandler) watchUplink(ctx context.Context) error {
 	return nil
 }
 
-func (handler gatewayHandler) publish(report types.HostNetwork) {
+func (handler *gatewayHandler) publish(report types.HostNetwork) {
+	if handler.lastReport == report {
+		return
+	}
 	data, err := json.Marshal(report)
-	if err == nil {
-		_ = config.WriteLocalFile(handler.statusPath, data, false)
+	if err == nil && config.WriteLocalFile(handler.statusPath, data, false) == nil {
+		handler.lastReport = report
 	}
 }
 
