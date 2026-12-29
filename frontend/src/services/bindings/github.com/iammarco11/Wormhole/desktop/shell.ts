@@ -34,6 +34,10 @@ export function ForgetHost(): $CancellablePromise<types$0.WorkflowState> {
     return $Call.ByName("github.com/iammarco11/Wormhole/desktop.Shell.ForgetHost");
 }
 
+export function HostNetworkStatus(): $CancellablePromise<types$0.HostNetwork> {
+    return $Call.ByName("github.com/iammarco11/Wormhole/desktop.Shell.HostNetworkStatus");
+}
+
 export function HostTunnelStatus(): $CancellablePromise<string> {
     return $Call.ByName("github.com/iammarco11/Wormhole/desktop.Shell.HostTunnelStatus");
 }

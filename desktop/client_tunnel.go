@@ -76,9 +76,9 @@ func (s *Shell) syncClientTunnel() {
 	}
 	select {
 	case <-s.session.Done():
-		s.session = nil
 		s.workflow.Connection = types.ConnectionFailed
-		s.workflow.Tunnel.Failure = "the tunnel helper disconnected"
+		s.workflow.Tunnel.Failure = connection.Failure(s.session)
+		s.session = nil
 	default:
 	}
 }

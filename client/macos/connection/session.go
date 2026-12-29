@@ -8,6 +8,7 @@ import (
 	"net"
 	"net/netip"
 	"os"
+	"sync"
 	"time"
 
 	"github.com/iammarco11/Wormhole/core/tunnel"
@@ -33,8 +34,10 @@ type response struct {
 }
 
 type session struct {
-	socket *net.UnixConn
-	done   chan struct{}
+	socket  *net.UnixConn
+	done    chan struct{}
+	mu      sync.Mutex
+	failure string
 }
 
 func socketPath(uid int) string {
@@ -51,7 +54,7 @@ func dial(path string, keys tunnel.Keys, endpoint netip.AddrPort) (Session, erro
 	if err != nil {
 		return nil, errors.New("the Wormhole tunnel helper is unavailable. Start it with administrator privileges")
 	}
-	if err := socket.SetDeadline(time.Now().Add(handshakeTimeout + 5*time.Second)); err != nil {
+	if err := socket.SetDeadline(time.Now().Add(handshakeTimeout + 30*time.Second)); err != nil {
 		socket.Close()
 		return nil, err
 	}
@@ -81,7 +84,12 @@ func dial(path string, keys tunnel.Keys, endpoint netip.AddrPort) (Session, erro
 	go func() {
 		defer close(active.done)
 		defer socket.Close()
-		_, _ = io.Copy(io.Discard, socket)
+		var ended response
+		if err := replies.Decode(&ended); err == nil {
+			active.mu.Lock()
+			active.failure = ended.Error
+			active.mu.Unlock()
+		}
 	}()
 	return active, nil
 }
@@ -109,4 +117,15 @@ func (active *session) Close() error {
 		active.socket.Close()
 		return errors.New("the tunnel helper did not confirm disconnect")
 	}
+}
+
+func Failure(active Session) string {
+	if session, ok := active.(*session); ok {
+		session.mu.Lock()
+		defer session.mu.Unlock()
+		if session.failure != "" {
+			return session.failure
+		}
+	}
+	return "the tunnel helper disconnected"
 }

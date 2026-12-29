@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/iammarco11/Wormhole/client/macos/routing"
 	"github.com/iammarco11/Wormhole/core/tunnel"
 	"golang.org/x/sys/unix"
 	"golang.zx2c4.com/wireguard/tun"
@@ -23,13 +24,13 @@ func RunHelper(ctx context.Context, uid int) error {
 	os.Unsetenv("WG_TUN_NAME_FILE")
 	unix.Umask(0o077)
 	path := socketPath(uid)
-	lockFD, err := unix.Open(path+".lock", unix.O_CREAT|unix.O_RDONLY|unix.O_NOFOLLOW|unix.O_CLOEXEC, 0o600)
+	lockFD, err := unix.Open("/var/run/wormhole-full-tunnel.lock", unix.O_CREAT|unix.O_RDONLY|unix.O_NOFOLLOW|unix.O_CLOEXEC, 0o600)
 	if err != nil {
 		return err
 	}
 	defer unix.Close(lockFD)
 	if err := unix.Flock(lockFD, unix.LOCK_EX|unix.LOCK_NB); err != nil {
-		return errors.New("a Wormhole tunnel helper is already running for this user")
+		return errors.New("a Wormhole tunnel helper is already running on this Mac")
 	}
 	if info, err := os.Lstat(path); err == nil {
 		if info.Mode()&os.ModeSocket == 0 {
@@ -55,26 +56,73 @@ func RunHelper(ctx context.Context, uid int) error {
 	return serve(ctx, listener, startNative)
 }
 
-func startNative(ctx context.Context, req request) (func(), error) {
-	if _, err := ParseEndpoint(req.Endpoint); err != nil {
-		return nil, err
+func startNative(ctx context.Context, req request) (runningTunnel, error) {
+	endpoint, err := ParseEndpoint(req.Endpoint)
+	if err != nil {
+		return runningTunnel{}, err
 	}
 	network, err := tun.CreateTUN("utun", tunnel.MTU)
 	if err != nil {
-		return nil, fmt.Errorf("create the macOS tunnel interface: %w", err)
+		return runningTunnel{}, fmt.Errorf("create the macOS tunnel interface: %w", err)
 	}
-	if err := configureInterface(ctx, network); err != nil {
-		network.Close()
-		return nil, err
-	}
-	return startEngine(ctx, network, req)
-}
-
-func configureInterface(ctx context.Context, network tun.Device) error {
 	name, err := network.Name()
 	if err != nil {
-		return err
+		network.Close()
+		return runningTunnel{}, err
 	}
+	if err := configureInterface(ctx, name); err != nil {
+		network.Close()
+		return runningTunnel{}, err
+	}
+
+	closeEngine, err := startEngine(ctx, network, req)
+	if err != nil {
+		return runningTunnel{}, err
+	}
+	policy, err := routing.Install(ctx, name, endpoint)
+	if err != nil {
+		closeEngine()
+		return runningTunnel{}, err
+	}
+	if err := routing.CheckInternet(ctx); err != nil {
+		closeEngine()
+		policy.Close()
+		return runningTunnel{}, err
+	}
+
+	health, stop := context.WithCancel(ctx)
+	lost := make(chan error, 1)
+	go monitorInternet(health, lost)
+	return runningTunnel{lost: lost, close: func() {
+		stop()
+		closeEngine()
+		policy.Close()
+	}}, nil
+}
+
+func monitorInternet(ctx context.Context, lost chan<- error) {
+	ticker := time.NewTicker(12 * time.Second)
+	defer ticker.Stop()
+	var failures int
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+			if err := routing.CheckInternet(ctx); err == nil {
+				failures = 0
+			} else if ctx.Err() == nil {
+				failures++
+				if failures == 2 {
+					lost <- errors.New("the Windows gateway stopped forwarding traffic. Local Internet settings were restored")
+					return
+				}
+			}
+		}
+	}
+}
+
+func configureInterface(ctx context.Context, name string) error {
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
 

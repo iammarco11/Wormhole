@@ -24,6 +24,15 @@ export interface HostKeyReview {
     "fingerprint": string;
 }
 
+export interface HostNetwork {
+    "lanEndpoint": string;
+    "publicEndpoint": string;
+    "routerIp": string;
+    "wanIp": string;
+    "mapping": string;
+    "detail": string;
+}
+
 export interface HostSession {
     "peerName": string;
     "peerFingerprint": string;

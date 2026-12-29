@@ -61,20 +61,30 @@ func serveSession(ctx context.Context, socket *net.UnixConn, handle requestHandl
 		_, _ = socket.Read(extra[:])
 		cancel()
 	}()
-	closeTunnel, err := handle(sessionCtx, req)
+	active, err := handle(sessionCtx, req)
 	_ = socket.SetWriteDeadline(time.Now().Add(time.Second))
 	if err != nil {
 		_ = json.NewEncoder(socket).Encode(response{Error: err.Error()})
 		return
 	}
-	defer closeTunnel()
 	if sessionCtx.Err() != nil {
+		active.close()
 		return
 	}
 	if err := json.NewEncoder(socket).Encode(response{}); err != nil {
+		active.close()
 		return
 	}
-	<-sessionCtx.Done()
+	select {
+	case <-sessionCtx.Done():
+		active.close()
+	case err := <-active.lost:
+		active.close()
+		if err != nil {
+			_ = socket.SetWriteDeadline(time.Now().Add(time.Second))
+			_ = json.NewEncoder(socket).Encode(response{Error: err.Error()})
+		}
+	}
 }
 
 func listen(path string) (*net.UnixListener, error) {
