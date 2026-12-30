@@ -4,9 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"os"
-	"os/exec"
-	"syscall"
 	"time"
 
 	"github.com/iammarco11/Wormhole/core/tunnel"
@@ -20,47 +17,12 @@ const serviceName = "WireGuardTunnel$" + tunnelName
 
 type Tunnel struct{}
 
-func (Tunnel) tunnelStatus() (string, error) {
-	configPath, executable, err := servicePaths()
+func (Tunnel) Status() (string, error) {
+	legacy, _, err := legacyPaths()
 	if err != nil {
 		return "", err
 	}
-	manager, err := connectManager()
-	if err != nil {
-		return "", err
-	}
-	defer manager.Disconnect()
-
-	service, err := openTunnel(manager, configPath, executable)
-	if errors.Is(err, windows.ERROR_SERVICE_DOES_NOT_EXIST) {
-		return "stopped", nil
-	}
-	if errors.Is(err, windows.ERROR_SERVICE_MARKED_FOR_DELETE) {
-		return "stopping", nil
-	}
-	if err != nil {
-		return "", err
-	}
-	defer service.Close()
-	status, err := service.Query()
-	if err != nil {
-		return "", err
-	}
-	switch status.State {
-	case svc.Running:
-		return "running", nil
-	case svc.StartPending:
-		return "starting", nil
-	case svc.StopPending:
-		return "stopping", nil
-	default:
-		return "stopped", nil
-	}
-}
-
-func (host Tunnel) Status() (string, error) {
-	status, err := host.tunnelStatus()
-	if err != nil || status == "starting" || status == "stopping" {
+	if status, err := stoppedStatus(legacy); status != "stopped" || err != nil {
 		return status, err
 	}
 	executable, _, err := gatewayPaths()
@@ -74,14 +36,11 @@ func (host Tunnel) Status() (string, error) {
 	defer manager.Disconnect()
 	service, err := openGateway(manager, executable)
 	if errors.Is(err, windows.ERROR_SERVICE_DOES_NOT_EXIST) {
-		if status == "stopped" {
-			configPath, _, err := servicePaths()
-			if err != nil {
-				return "", err
-			}
-			return stoppedStatus(configPath)
+		configPath, err := serviceConfigPath()
+		if err != nil {
+			return "", err
 		}
-		return "gateway offline", nil
+		return stoppedStatus(configPath)
 	}
 	if errors.Is(err, windows.ERROR_SERVICE_MARKED_FOR_DELETE) {
 		return "stopping", nil
@@ -96,9 +55,6 @@ func (host Tunnel) Status() (string, error) {
 	}
 	switch result.State {
 	case svc.Running:
-		if status != "running" {
-			return "gateway offline", nil
-		}
 		return "running", nil
 	case svc.StartPending:
 		return "starting", nil
@@ -110,13 +66,8 @@ func (host Tunnel) Status() (string, error) {
 }
 
 func (host Tunnel) Start(keys tunnel.Keys) error {
-	configPath, executable, err := servicePaths()
+	configPath, err := serviceConfigPath()
 	if err != nil {
-		return err
-	}
-	if _, err := os.Stat(executable); errors.Is(err, os.ErrNotExist) {
-		return errors.New("install WireGuard for Windows before starting the host tunnel")
-	} else if err != nil {
 		return err
 	}
 
@@ -128,79 +79,59 @@ func (host Tunnel) Start(keys tunnel.Keys) error {
 	case "running":
 		return nil
 	case "gateway offline":
-		return errors.New("stop the existing WireGuard tunnel, then start hosting again")
+		return errors.New("stop the existing Wormhole gateway, then start hosting again")
 	case cleanupPending:
 		return errors.New("retry gateway cleanup before starting hosting again")
 	case "starting", "stopping":
-		return errors.New("wait for the WireGuard service to finish its current operation")
+		return errors.New("wait for the Wormhole gateway to finish its current operation")
 	}
 	if err := saveTunnelConfig(configPath, keys); err != nil {
 		return fmt.Errorf("save protected tunnel configuration: %w", err)
 	}
 
-	prepare := func() error {
-		if err := gateway.InstallIsolation(); err != nil {
-			return err
+	if err := installGateway(); err != nil {
+		if report, _ := host.NetworkStatus(); report.Detail != "" {
+			err = fmt.Errorf("%w: %s", err, report.Detail)
 		}
-		if err := gateway.EnsureNAT(context.Background()); err != nil {
-			return err
-		}
-		if err := startTunnel(executable, configPath, host); err != nil {
-			return err
-		}
-		if err := installGateway(); err != nil {
-			report, _ := host.NetworkStatus()
-			if report.Detail != "" {
-				return fmt.Errorf("%w: %s", err, report.Detail)
-			}
-			return err
-		}
-		return nil
-	}
-	if err := prepare(); err != nil {
 		return errors.Join(err, host.Stop())
 	}
 	return nil
 }
 
-func startTunnel(executable, configPath string, host Tunnel) error {
-	if err := runCommand(executable, "/installtunnelservice", configPath); err != nil {
-		return fmt.Errorf("install WireGuard tunnel service: %w", err)
-	}
-	deadline := time.Now().Add(15 * time.Second)
-	for time.Now().Before(deadline) {
-		status, err := host.tunnelStatus()
-		if err != nil {
-			return err
-		}
-		if status == "running" {
-			return nil
-		}
-		time.Sleep(200 * time.Millisecond)
-	}
-	return errors.New("the WireGuard tunnel service did not reach Running")
-}
-
 func (Tunnel) Stop() error {
-	configPath, executable, err := servicePaths()
+	configPath, err := serviceConfigPath()
 	if err != nil {
 		return err
 	}
-	gatewayErr := stopGateway()
-	tunnelErr := stopTunnel(configPath, executable)
-	if tunnelErr != nil {
-		return errors.Join(gatewayErr, tunnelErr)
-	}
-	if gatewayErr != nil {
-		return gatewayErr
+	legacy, executable, err := legacyPaths()
+	if err != nil {
+		return err
 	}
 	_, status, err := gatewayPaths()
 	if err != nil {
 		return err
 	}
-	cleanupErr := errors.Join(gateway.WireGuardFirewall(context.Background(), false),
-		gateway.RemoveNAT(context.Background()), gateway.RemoveIsolation())
-	return finishGatewayCleanup(configPath, status, cleanupErr)
+	if err := stopGateway(); err != nil {
+		return err
+	}
+	if err := gateway.WireGuardFirewall(context.Background(), ""); err != nil {
+		return err
+	}
+	// Older releases left WinNAT and WFP rules alongside their protected config.
+	// A fresh installation never calls WinNAT.
+	if legacyStatus, err := stoppedStatus(legacy); err != nil {
+		return err
+	} else if legacyStatus == cleanupPending {
+		if err := stopTunnel(legacy, executable); err != nil {
+			return err
+		}
+		if err := finishGatewayCleanup(legacy, status, errors.Join(
+			gateway.RemoveNAT(context.Background()), gateway.RemoveIsolation(),
+		)); err != nil {
+			return err
+		}
+	}
+	return finishGatewayCleanup(configPath, status, nil)
 }
 
 func stopTunnel(configPath, executable string) error {
@@ -262,12 +193,4 @@ func connectManager() (*mgr.Mgr, error) {
 
 func openTunnel(manager *mgr.Mgr, configPath, executable string) (*mgr.Service, error) {
 	return openOwnedService(manager, serviceName, executable, "/tunnelservice", configPath)
-}
-
-func runCommand(name string, args ...string) error {
-	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
-	defer cancel()
-	command := exec.CommandContext(ctx, name, args...)
-	command.SysProcAttr = &syscall.SysProcAttr{HideWindow: true}
-	return command.Run()
 }

@@ -28,9 +28,11 @@ The private key stays in local pairing storage. On macOS the pairing directory a
 
 ## Windows Internet gateway
 
-Install the official [WireGuard for Windows](https://www.wireguard.com/install/) package and run Wormhole as administrator. Pair and approve a client, then select **Start hosting**. Wormhole registers the WireGuard tunnel and its gateway companion as Windows services. The companion starts after WireGuard and configures IPv4 forwarding, WinNAT, Windows packet filtering, and the inbound UDP rule. The services can start automatically at boot and continue when the GUI closes.
+Run the Wormhole Windows executable as administrator. Pair and approve a client, then select **Start hosting**. Wormhole bundles its WireGuard engine and installs its own gateway service. The service can start at boot and keeps hosting after the app closes.
 
-The gateway uses a dedicated WinNAT prefix and blocks traffic from the client to the host, private and link-local networks, and the host's directly connected IPv4 subnets. If WinNAT is unavailable, Windows Internet Connection Sharing is active, or another WinNAT network exists, setup fails with an error and leaves the existing configuration in place. **Stop hosting** retires the Wormhole services, forwarding, rules, and NAT. If a cleanup step fails, select **Retry cleanup**. **Revoke client** stops hosting before deleting approval.
+The gateway forwards IPv4 TCP and UDP to Internet destinations through Windows sockets. It blocks private and directly connected destinations, including the host, and the router's known public aliases. Ping and other IP protocols are outside this gateway's supported traffic. **Stop hosting** retires the service and its firewall rule. **Revoke client** stops hosting before deleting approval.
+
+If upgrading from a build that used WinNAT, select **Retry cleanup** once if prompted. This removes the previous Wormhole gateway before starting the bundled gateway.
 
 ### Connect from another network
 
@@ -64,7 +66,11 @@ npm --prefix frontend ci
 ./installers/build-release.sh
 ```
 
-The files are written to `bin/release/`. The two portable Windows EXEs target AMD64 and ARM64 and require WireGuard for Windows. Run the host as administrator. The universal macOS disk image contains the app and privileged helper for Intel and Apple Silicon, with a minimum target of macOS 14.5. The app is ad-hoc signed for personal-use testing. Developer ID signing and notarization are separate distribution steps.
+The files are written to `bin/release/`. The two standalone Windows EXEs target AMD64 and ARM64 and include the gateway. Run the host as administrator. The universal macOS disk image contains the app and privileged helper for Intel and Apple Silicon, with a minimum target of macOS 14.5. The app is ad-hoc signed for personal-use testing. Developer ID signing and notarization are separate distribution steps.
+
+### Verify a Windows package
+
+On clean Windows 11 Home and Pro systems, run the matching EXE as administrator. Pair the Mac and start hosting. Confirm the Mac can resolve DNS and browse through the tunnel, and its public IPv4 matches the host's. Use a reachable UDP endpoint if the devices are on different networks. Verify host and LAN destinations remain blocked, then revoke the client while traffic is active and confirm the service stops and the client can no longer pass traffic.
 
 ## Repository layout
 

@@ -1,6 +1,7 @@
 package service
 
 import (
+	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
@@ -13,13 +14,21 @@ import (
 
 const tunnelName = tunnel.WindowsAdapter
 
-func servicePaths() (configPath, wireguardEXE string, err error) {
+func legacyPaths() (configPath, wireguardEXE string, err error) {
 	programFiles, err := windows.KnownFolderPath(windows.FOLDERID_ProgramFiles, 0)
 	if err != nil {
 		return "", "", err
 	}
 	return filepath.Join(programFiles, "Wormhole Tunnel", tunnelName+".conf.dpapi"),
 		filepath.Join(programFiles, "WireGuard", "wireguard.exe"), nil
+}
+
+func serviceConfigPath() (string, error) {
+	legacy, _, err := legacyPaths()
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(filepath.Dir(legacy), "userspace.dpapi"), nil
 }
 
 func saveTunnelConfig(path string, keys tunnel.Keys) error {
@@ -52,7 +61,10 @@ func saveTunnelConfig(path string, keys tunnel.Keys) error {
 		return err
 	}
 
-	data := tunnelConfig(keys)
+	data, err := json.Marshal(keys)
+	if err != nil {
+		return err
+	}
 	defer clear(data)
 	input := windows.DataBlob{Size: uint32(len(data)), Data: unsafe.SliceData(data)}
 	var output windows.DataBlob
@@ -66,4 +78,23 @@ func saveTunnelConfig(path string, keys tunnel.Keys) error {
 	}
 	defer windows.LocalFree(windows.Handle(uintptr(unsafe.Pointer(output.Data))))
 	return config.WriteLocalFile(path, unsafe.Slice(output.Data, int(output.Size)), false)
+}
+
+func loadTunnelConfig(path string) (tunnel.Keys, error) {
+	var keys tunnel.Keys
+	protected, err := os.ReadFile(path)
+	if err != nil {
+		return keys, err
+	}
+	input := windows.DataBlob{Size: uint32(len(protected)), Data: unsafe.SliceData(protected)}
+	var output windows.DataBlob
+	if err := windows.CryptUnprotectData(&input, nil, nil, 0, nil,
+		windows.CRYPTPROTECT_UI_FORBIDDEN, &output); err != nil {
+		return keys, err
+	}
+	defer windows.LocalFree(windows.Handle(uintptr(unsafe.Pointer(output.Data))))
+	data := unsafe.Slice(output.Data, int(output.Size))
+	defer clear(data)
+	err = json.Unmarshal(data, &keys)
+	return keys, err
 }
