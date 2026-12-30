@@ -3,14 +3,13 @@ package connection
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"io"
 	"net"
 	"sync"
 	"time"
 )
 
-func serve(ctx context.Context, listener *net.UnixListener, handle requestHandler) error {
+func serve(ctx context.Context, listener *net.UnixListener, handle requestHandler, authorized func(*net.UnixConn) bool) error {
 	ctx, cancel := context.WithCancel(ctx)
 	stop := context.AfterFunc(ctx, func() { listener.Close() })
 	defer stop()
@@ -30,18 +29,23 @@ func serve(ctx context.Context, listener *net.UnixListener, handle requestHandle
 		}
 		workers.Go(func() {
 			defer socket.Close()
+			if authorized != nil && !authorized(socket) {
+				_ = socket.SetWriteDeadline(time.Now().Add(time.Second))
+				_ = json.NewEncoder(socket).Encode(response{Error: "the VPN helper requires the active macOS user"})
+				return
+			}
 			if !active.TryLock() {
 				_ = socket.SetWriteDeadline(time.Now().Add(time.Second))
 				_ = json.NewEncoder(socket).Encode(response{Error: "a Wormhole tunnel is already active"})
 				return
 			}
 			defer active.Unlock()
-			serveSession(ctx, socket, handle)
+			serveSession(ctx, socket, handle, authorized)
 		})
 	}
 }
 
-func serveSession(ctx context.Context, socket *net.UnixConn, handle requestHandler) {
+func serveSession(ctx context.Context, socket *net.UnixConn, handle requestHandler, authorized func(*net.UnixConn) bool) {
 	_ = socket.SetReadDeadline(time.Now().Add(5 * time.Second))
 	var req request
 	decoder := json.NewDecoder(io.LimitReader(socket, 2048))
@@ -61,6 +65,23 @@ func serveSession(ctx context.Context, socket *net.UnixConn, handle requestHandl
 		_, _ = socket.Read(extra[:])
 		cancel()
 	}()
+	if authorized != nil {
+		go func() {
+			ticker := time.NewTicker(2 * time.Second)
+			defer ticker.Stop()
+			for {
+				select {
+				case <-sessionCtx.Done():
+					return
+				case <-ticker.C:
+					if !authorized(socket) {
+						cancel()
+						return
+					}
+				}
+			}
+		}()
+	}
 	active, err := handle(sessionCtx, req)
 	_ = socket.SetWriteDeadline(time.Now().Add(time.Second))
 	if err != nil {
@@ -87,12 +108,4 @@ func serveSession(ctx context.Context, socket *net.UnixConn, handle requestHandl
 	}
 	_ = socket.SetWriteDeadline(time.Now().Add(time.Second))
 	_ = json.NewEncoder(socket).Encode(responseFor(err))
-}
-
-func listen(path string) (*net.UnixListener, error) {
-	listener, err := net.ListenUnix("unix", &net.UnixAddr{Name: path, Net: "unix"})
-	if err != nil {
-		return nil, errors.New("could not open the Wormhole helper socket")
-	}
-	return listener, nil
 }

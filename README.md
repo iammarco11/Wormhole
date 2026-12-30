@@ -42,16 +42,11 @@ Use the **Public endpoint** shown by the host in its profile or the client's end
 
 ## macOS full tunnel
 
-Build the privileged helper with the SystemConfiguration framework and start it as the macOS user who runs Wormhole:
+Copy Wormhole Client from the disk image into **Applications**, then open it and select **Enable VPN**. In System Settings, approve Wormhole's background service with an administrator account. Return to Wormhole, import and trust the host invitation, and select **Connect** after the host approves you. macOS starts the approved helper when needed, including after a reboot.
 
-```sh
-CGO_ENABLED=1 go build -o bin/wormhole-client-tunnel ./client/macos/cmd/wormhole-client-tunnel
-sudo ./bin/wormhole-client-tunnel
-```
+The invitation supplies the default endpoint. Save an **Endpoint override** to use a different address or port without changing the trusted host key.
 
-Keep that terminal open. Launch the desktop app as your normal user. The invitation supplies the default endpoint. Save an **Endpoint override** to use a different address or port without changing the trusted host key.
-
-After **Connect**, the helper keeps the WireGuard endpoint on the existing network, routes IPv4 Internet traffic through the tunnel, sets temporary IPv4 DNS resolvers, and blocks off-tunnel traffic and non-loopback IPv6 with a macOS packet filter anchor. Connecting clears existing IPv6 packet filter states. The helper requires the standard macOS `com.apple/*` PF anchor and refuses to replace conflicting routes. **Connected** requires an authenticated handshake and a DNS response through the gateway. On disconnect, app exit, or repeated gateway health-check failure, Wormhole releases its temporary routes, DNS, and packet filter state. The app reports a failed or unconfirmed cleanup. Press Ctrl-C in the helper terminal to stop the helper.
+After **Connect**, the helper keeps the WireGuard endpoint on the existing network, routes IPv4 Internet traffic through the tunnel, sets temporary IPv4 DNS resolvers, and blocks off-tunnel traffic and non-loopback IPv6 with a macOS packet filter anchor. Connecting clears existing IPv6 packet filter states. The helper requires the standard macOS `com.apple/*` PF anchor and refuses to replace conflicting routes. **Connected** requires an authenticated handshake and a DNS response through the gateway. On disconnect, app exit, or repeated gateway health-check failure, Wormhole releases its temporary routes, DNS, and packet filter state. The app reports a failed or unconfirmed cleanup.
 
 On connection failure, macOS restores local Internet access before retrying. Wormhole makes up to eight automatic retries, waiting 1, 2, 4, 8, 16, 30, 30, and 30 seconds before the respective attempts. Each attempt has a 45-second deadline and can take up to five extra seconds to confirm cleanup. **Cancel connection** stops waiting or cancels the current attempt. **Retry connection** starts a new sequence. An unconfirmed cleanup stops automatic retries.
 
@@ -66,7 +61,11 @@ npm --prefix frontend ci
 ./installers/build-release.sh
 ```
 
-The files are written to `bin/release/`. The two standalone Windows EXEs target AMD64 and ARM64 and include the gateway. Run the host as administrator. The universal macOS disk image contains the app and privileged helper for Intel and Apple Silicon, with a minimum target of macOS 14.5. The app is ad-hoc signed for personal-use testing. Developer ID signing and notarization are separate distribution steps.
+The files are written to `bin/release/`. The two standalone Windows EXEs target AMD64 and ARM64 and include the gateway. Run the host as administrator. The universal macOS disk image contains the app and privileged helper for Intel and Apple Silicon, with a minimum target of macOS 14.5. The app is ad-hoc signed for personal-use testing. Set `WORMHOLE_MAC_SIGN_IDENTITY` to a Developer ID Application identity to sign the app and helper for notarization.
+
+### Verify the macOS setup
+
+From a fresh macOS account, open the downloaded disk image and copy the app into **Applications**. Select **Enable VPN** and confirm **Connect** becomes available after approving the helper. Connect and disconnect, restart the Mac and reconnect, then disable the background service in System Settings and confirm re-approval restores access.
 
 ### Verify a Windows package
 

@@ -1,16 +1,11 @@
 Wormhole Client for macOS
 
-Copy Wormhole Client.app to Applications. This disk image contains an
-ad-hoc signed personal-use build. It has not been notarized.
+1. Copy Wormhole Client.app to Applications and open it.
+2. Select Enable VPN. Approve Wormhole in System Settings when prompted,
+   then return to the app.
+3. Import the host invitation, verify the host fingerprint, and send
+   the pairing response to the Windows host for approval.
+4. When the Windows host is ready, select Connect.
 
-Start the helper in Terminal as the user who will run Wormhole:
-
-    sudo "/Applications/Wormhole Client.app/Contents/Helpers/wormhole-client-tunnel"
-
-Keep Terminal open while using Wormhole. Open Wormhole Client as your
-normal user, import the host invitation, verify the host fingerprint,
-and send the pairing response to the Windows host for approval.
-
-The Windows host needs WireGuard for Windows and must be hosting before
-you connect. Use Disconnect in Wormhole before stopping the helper.
-Press Control-C in the helper terminal to stop it.
+Use Disconnect in Wormhole to stop the tunnel. macOS starts the helper
+when needed after the first approval.

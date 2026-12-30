@@ -5,6 +5,13 @@ import { type WorkflowState } from "../../services/bindings/github.com/iammarco1
 const buttonClass =
   "rounded-sm border border-white/40 px-3 py-2 text-xs hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-warning disabled:opacity-60";
 
+const setupMessages: Record<string, string> = {
+  disabled: "Enable the VPN helper to connect.",
+  approval: "Allow Wormhole to run in the background in System Settings.",
+  install: "Move Wormhole Client to Applications and reopen it to enable the VPN.",
+  missing: "The VPN helper is missing. Reinstall Wormhole Client from its disk image.",
+};
+
 type ClientConnectionProps = {
   workflow: WorkflowState;
   endpointOverride: string;
@@ -17,6 +24,7 @@ export function ClientConnectionControls({
   workflow, endpointOverride, busy, onBusyChange, onChange,
 }: ClientConnectionProps) {
   const [error, setError] = useState("");
+  const [vpnSetup, setVPNSetup] = useState("");
   const connected = workflow.connection === "connected";
   const reconnecting = workflow.connection === "reconnecting";
   const connecting = workflow.connection === "connecting" || reconnecting;
@@ -48,6 +56,36 @@ export function ClientConnectionControls({
       window.clearInterval(timer);
     };
   }, [active, connecting, busy, onChange]);
+
+  useEffect(() => {
+    let mounted = true;
+    const refresh = () => {
+      void Shell.VPNSetupStatus().then(
+        (status) => { if (mounted) setVPNSetup(status); },
+        (error: unknown) => { if (mounted) setError(error instanceof Error ? error.message : "Could not check VPN setup."); },
+      );
+    };
+    refresh();
+    window.addEventListener("focus", refresh);
+    const timer = vpnSetup === "approval" ? window.setInterval(refresh, 1500) : undefined;
+    return () => {
+      mounted = false;
+      window.removeEventListener("focus", refresh);
+      window.clearInterval(timer);
+    };
+  }, [vpnSetup]);
+
+  async function enableVPN() {
+    onBusyChange(true);
+    setError("");
+    try {
+      setVPNSetup(await Shell.EnableVPN());
+    } catch (error) {
+      setError(error instanceof Error ? error.message : "Could not enable the VPN helper.");
+    } finally {
+      onBusyChange(false);
+    }
+  }
 
   async function run(action: () => Promise<WorkflowState>) {
     onBusyChange(true);
@@ -85,12 +123,19 @@ export function ClientConnectionControls({
       {!workflow.client.hostName && (
         <p className="text-xs text-muted">Import a host invitation and trust its key to connect.</p>
       )}
+      {vpnSetup !== "enabled" && (
+        <p className="text-xs text-muted" role="status">{setupMessages[vpnSetup] || "Checking VPN setup…"}</p>
+      )}
       <div className="flex flex-wrap gap-2">
         {active ? (
           <button type="button" className={buttonClass} disabled={busy || disconnecting} onClick={() => void run(Shell.Disconnect)}>
             {connecting ? "Cancel connection" : "Disconnect"}
           </button>
-        ) : (
+        ) : vpnSetup === "disabled" || vpnSetup === "approval" ? (
+          <button type="button" className={buttonClass} disabled={busy} onClick={() => void enableVPN()}>
+            {vpnSetup === "approval" ? "Open System Settings" : "Enable VPN"}
+          </button>
+        ) : vpnSetup === "enabled" && (
           <button type="button" className={buttonClass} disabled={busy || !workflow.client.hostName} onClick={() => void run(Shell.Connect)}>
             {failed ? "Retry connection" : "Connect"}
           </button>

@@ -30,6 +30,10 @@ export function Disconnect(): $CancellablePromise<types$0.WorkflowState> {
     return $Call.ByName("github.com/iammarco11/Wormhole/desktop.Shell.Disconnect");
 }
 
+export function EnableVPN(): $CancellablePromise<string> {
+    return $Call.ByName("github.com/iammarco11/Wormhole/desktop.Shell.EnableVPN");
+}
+
 export function ForgetHost(): $CancellablePromise<types$0.WorkflowState> {
     return $Call.ByName("github.com/iammarco11/Wormhole/desktop.Shell.ForgetHost");
 }
@@ -84,4 +88,8 @@ export function State(): $CancellablePromise<$models.ShellState> {
 
 export function StopHosting(): $CancellablePromise<string> {
     return $Call.ByName("github.com/iammarco11/Wormhole/desktop.Shell.StopHosting");
+}
+
+export function VPNSetupStatus(): $CancellablePromise<string> {
+    return $Call.ByName("github.com/iammarco11/Wormhole/desktop.Shell.VPNSetupStatus");
 }

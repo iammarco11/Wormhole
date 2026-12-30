@@ -4,7 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"os"
+	"net"
+	"net/netip"
 	"os/exec"
 	"strings"
 	"time"
@@ -15,45 +16,31 @@ import (
 	"golang.zx2c4.com/wireguard/tun"
 )
 
-func RunHelper(ctx context.Context, uid int) error {
-	if os.Geteuid() != 0 || uid <= 0 {
-		return errors.New("run the helper with sudo as the macOS user who will connect")
-	}
+const helperSocket = "/var/run/com.iammarco11.wormhole.tunnel.sock"
 
-	// The helper does not accept runtime paths from the desktop or from its environment.
-	os.Unsetenv("WG_TUN_NAME_FILE")
-	unix.Umask(0o077)
-	path := socketPath(uid)
-	lockFD, err := unix.Open("/var/run/wormhole-full-tunnel.lock", unix.O_CREAT|unix.O_RDONLY|unix.O_NOFOLLOW|unix.O_CLOEXEC, 0o600)
+func DialHelper(ctx context.Context, keys tunnel.Keys, endpoint netip.AddrPort) (Session, error) {
+	return dial(ctx, helperSocket, keys, endpoint, func(socket *net.UnixConn) bool {
+		uid, err := peerUID(socket)
+		return err == nil && uid == 0
+	})
+}
+
+func peerUID(socket *net.UnixConn) (uint32, error) {
+	raw, err := socket.SyscallConn()
 	if err != nil {
-		return err
+		return 0, err
 	}
-	defer unix.Close(lockFD)
-	if err := unix.Flock(lockFD, unix.LOCK_EX|unix.LOCK_NB); err != nil {
-		return errors.New("a Wormhole tunnel helper is already running on this Mac")
+	var cred *unix.Xucred
+	var credentialErr error
+	if err := raw.Control(func(fd uintptr) {
+		cred, credentialErr = unix.GetsockoptXucred(int(fd), unix.SOL_LOCAL, unix.LOCAL_PEERCRED)
+	}); err != nil {
+		return 0, err
 	}
-	if info, err := os.Lstat(path); err == nil {
-		if info.Mode()&os.ModeSocket == 0 {
-			return errors.New("the Wormhole helper socket path is occupied")
-		}
-		if err := os.Remove(path); err != nil {
-			return err
-		}
-	} else if !errors.Is(err, os.ErrNotExist) {
-		return err
+	if credentialErr != nil {
+		return 0, credentialErr
 	}
-	listener, err := listen(path)
-	if err != nil {
-		return err
-	}
-	defer listener.Close()
-	if err := os.Chmod(path, 0o600); err != nil {
-		return err
-	}
-	if err := os.Chown(path, uid, -1); err != nil {
-		return err
-	}
-	return serve(ctx, listener, startNative)
+	return cred.Uid, nil
 }
 
 func startNative(ctx context.Context, req request) (runningTunnel, error) {

@@ -101,7 +101,7 @@ func TestHelperHandshakeAndTraffic(t *testing.T) {
 				close(closedTunnel)
 				return nil
 			}}, nil
-		})
+		}, nil)
 	}()
 	defer func() {
 		cancel()
@@ -109,7 +109,7 @@ func TestHelperHandshakeAndTraffic(t *testing.T) {
 			t.Error(err)
 		}
 	}()
-	active, err := dial(ctx, socketPath, tunnel.Keys{Private: clientKey, Peer: hostKey.PublicKey()}, endpoint)
+	active, err := dial(ctx, socketPath, tunnel.Keys{Private: clientKey, Peer: hostKey.PublicKey()}, endpoint, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
