@@ -5,6 +5,7 @@ package connection
 import (
 	"context"
 	"errors"
+	"net"
 	"net/netip"
 	"os"
 	"path/filepath"
@@ -32,7 +33,7 @@ func TestDisconnectReportsHelperCleanupError(t *testing.T) {
 	go func() {
 		stopped <- serve(ctx, listener, func(context.Context, request) (runningTunnel, error) {
 			return runningTunnel{close: func() error { return cleanupErr }}, nil
-		})
+		}, nil)
 	}()
 	defer func() {
 		cancel()
@@ -41,7 +42,7 @@ func TestDisconnectReportsHelperCleanupError(t *testing.T) {
 		}
 	}()
 
-	active, err := dial(ctx, path, tunnel.Keys{}, netip.MustParseAddrPort("192.0.2.1:51820"))
+	active, err := dial(ctx, path, tunnel.Keys{}, netip.MustParseAddrPort("192.0.2.1:51820"), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -71,7 +72,7 @@ func TestStartupCancellationWaitsForConfirmedCleanup(t *testing.T) {
 			<-ctx.Done()
 			close(cleaned)
 			return runningTunnel{}, ctx.Err()
-		})
+		}, nil)
 	}()
 	defer func() {
 		stop()
@@ -84,7 +85,7 @@ func TestStartupCancellationWaitsForConfirmedCleanup(t *testing.T) {
 	defer cancel()
 	result := make(chan error, 1)
 	go func() {
-		_, err := dial(ctx, path, tunnel.Keys{}, netip.MustParseAddrPort("192.0.2.1:51820"))
+		_, err := dial(ctx, path, tunnel.Keys{}, netip.MustParseAddrPort("192.0.2.1:51820"), nil)
 		result <- err
 	}()
 	select {
@@ -101,4 +102,8 @@ func TestStartupCancellationWaitsForConfirmedCleanup(t *testing.T) {
 	default:
 		t.Fatal("the client returned before the helper cleaned up")
 	}
+}
+
+func listen(path string) (*net.UnixListener, error) {
+	return net.ListenUnix("unix", &net.UnixAddr{Name: path, Net: "unix"})
 }

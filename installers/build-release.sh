@@ -37,14 +37,20 @@ done
 dmg_folder="$stage/disk"
 app="$dmg_folder/Wormhole Client.app"
 helper="$app/Contents/Helpers/wormhole-client-tunnel"
-mkdir -p "$app/Contents/MacOS" "$app/Contents/Helpers" "$app/Contents/Resources"
+mkdir -p "$app/Contents/MacOS" "$app/Contents/Helpers" "$app/Contents/Resources" "$app/Contents/Library/LaunchDaemons"
+cp installers/macos/com.iammarco11.wormhole.tunnel.plist "$app/Contents/Library/LaunchDaemons/"
 cp installers/macos/AppIcon.icns "$app/Contents/Resources/"
 cp installers/macos/Info.plist "$app/Contents/Info.plist"
 lipo -create "$stage/client-amd64" "$stage/client-arm64" -output "$app/Contents/MacOS/WormholeClient"
 lipo -create "$stage/helper-amd64" "$stage/helper-arm64" -output "$helper"
 chmod 755 "$app/Contents/MacOS/WormholeClient" "$helper"
-codesign --force --sign - "$helper"
-codesign --force --sign - "$app"
+if [ -n "${WORMHOLE_MAC_SIGN_IDENTITY:-}" ]; then
+    codesign --force --options runtime --timestamp --sign "$WORMHOLE_MAC_SIGN_IDENTITY" "$helper"
+    codesign --force --options runtime --timestamp --sign "$WORMHOLE_MAC_SIGN_IDENTITY" "$app"
+else
+    codesign --force --sign - "$helper"
+    codesign --force --sign - "$app"
+fi
 codesign --verify --deep --strict "$app"
 
 ln -s /Applications "$dmg_folder/Applications"

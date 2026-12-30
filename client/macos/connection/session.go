@@ -4,11 +4,9 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io"
 	"net"
 	"net/netip"
-	"os"
 	"time"
 
 	"github.com/iammarco11/Wormhole/core/tunnel"
@@ -84,22 +82,14 @@ type session struct {
 	err    error // Read only after done is closed.
 }
 
-func socketPath(uid int) string {
-	return fmt.Sprintf("/var/run/wormhole-client-%d.sock", uid)
-}
-
-func DialHelper(ctx context.Context, keys tunnel.Keys, endpoint netip.AddrPort) (Session, error) {
-	return dial(ctx, socketPath(os.Getuid()), keys, endpoint)
-}
-
-func dial(ctx context.Context, path string, keys tunnel.Keys, endpoint netip.AddrPort) (Session, error) {
+func dial(ctx context.Context, path string, keys tunnel.Keys, endpoint netip.AddrPort, trusted func(*net.UnixConn) bool) (Session, error) {
 	dialer := net.Dialer{}
 	conn, err := dialer.DialContext(ctx, "unix", path)
 	if err != nil {
 		if ctx.Err() != nil {
 			return nil, ctx.Err()
 		}
-		return nil, errors.New("the Wormhole tunnel helper is unavailable. Start it with administrator privileges")
+		return nil, errors.New("the VPN helper is unavailable. Check Wormhole approval in System Settings")
 	}
 	socket := conn.(*net.UnixConn)
 	transferred := false
@@ -108,6 +98,10 @@ func dial(ctx context.Context, path string, keys tunnel.Keys, endpoint netip.Add
 			_ = socket.Close()
 		}
 	}()
+
+	if trusted != nil && !trusted(socket) {
+		return nil, errors.New("could not verify the Wormhole VPN helper")
+	}
 
 	canceled := make(chan struct{})
 	stop := context.AfterFunc(ctx, func() {
